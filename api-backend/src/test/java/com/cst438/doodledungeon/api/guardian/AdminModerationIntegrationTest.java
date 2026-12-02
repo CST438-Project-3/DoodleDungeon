@@ -1,4 +1,4 @@
-package com.cst438.doodledungeon.api.user;
+package com.cst438.doodledungeon.api.guardian;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -27,6 +27,8 @@ import org.springframework.web.client.RestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
         "spring.flyway.enabled=true",
@@ -39,8 +41,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 })
 @AutoConfigureMockMvc
 @Testcontainers
-@Import(AdminUserModerationIntegrationTest.ProviderConfiguration.class)
-class AdminUserModerationIntegrationTest {
+@Import(AdminModerationIntegrationTest.ProviderConfiguration.class)
+class AdminModerationIntegrationTest {
     private static final UUID ADMIN_ID =
             UUID.fromString("00000000-0000-0000-0000-000000000001");
 
@@ -71,6 +73,9 @@ class AdminUserModerationIntegrationTest {
     JdbcTemplate jdbc;
 
     @Autowired
+    ObjectMapper json;
+
+    @Autowired
     SessionTokens tokens;
 
     @DynamicPropertySource
@@ -93,6 +98,60 @@ class AdminUserModerationIntegrationTest {
     void resetDatabase() {
         jdbc.update("DELETE FROM app_users");
         jdbc.update("INSERT INTO app_users (id) VALUES (?)", ADMIN_ID);
+    }
+
+    @Test
+    void adminCanListGuardiansFromDifferentUsers() throws Exception {
+        String firstGuardianId = createGuardian(newUserToken());
+        String secondGuardianId = createGuardian(newUserToken());
+
+        String response = mvc.perform(get("/api/admin/guardians")
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertTrue(response.contains(firstGuardianId));
+        assertTrue(response.contains(secondGuardianId));
+    }
+
+    @Test
+    void adminCanDeleteAGuardian() throws Exception {
+        String guardianId = createGuardian(newUserToken());
+
+        mvc.perform(delete("/api/admin/guardians/" + guardianId)
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isNoContent());
+
+        Integer remaining = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM guardians WHERE id = ?",
+                Integer.class,
+                UUID.fromString(guardianId));
+
+        assertTrue(remaining != null && remaining == 0);
+    }
+
+    @Test
+    void nonAdminCannotListOrDeleteGuardians() throws Exception {
+        String guardianId = createGuardian(newUserToken());
+        String nonAdminToken = newUserToken();
+
+        mvc.perform(get("/api/admin/guardians")
+                        .header("Authorization", bearer(nonAdminToken)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(delete("/api/admin/guardians/" + guardianId)
+                        .header("Authorization", bearer(nonAdminToken)))
+                .andExpect(status().isForbidden());
+
+        Integer remaining = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM guardians WHERE id = ?",
+                Integer.class,
+                UUID.fromString(guardianId));
+
+        assertTrue(remaining != null && remaining == 1);
     }
 
     @Test
@@ -124,14 +183,9 @@ class AdminUserModerationIntegrationTest {
     @Test
     void adminCanDeleteAUserAndTheirGuardians() throws Exception {
         UUID userId = UUID.randomUUID();
-        String userToken = createUserToken(userId);
-        createGuardian(userToken);
-
-        Integer guardiansBeforeDelete = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM guardians WHERE owner_user_id = ?",
-                Integer.class,
-                userId);
-        assertTrue(guardiansBeforeDelete != null && guardiansBeforeDelete == 1);
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", userId);
+        String userToken = tokens.issue(userId.toString());
+        String guardianId = createGuardian(userToken);
 
         mvc.perform(delete("/api/admin/users/" + userId)
                         .header("Authorization", bearer(adminToken())))
@@ -142,9 +196,9 @@ class AdminUserModerationIntegrationTest {
                 Integer.class,
                 userId);
         Integer remainingGuardians = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM guardians WHERE owner_user_id = ?",
+                "SELECT COUNT(*) FROM guardians WHERE id = ?",
                 Integer.class,
-                userId);
+                UUID.fromString(guardianId));
 
         assertTrue(remainingUsers != null && remainingUsers == 0);
         assertTrue(remainingGuardians != null && remainingGuardians == 0);
@@ -159,26 +213,36 @@ class AdminUserModerationIntegrationTest {
 
     @Test
     void nonAdminCannotListOrDeleteUsers() throws Exception {
-        UUID userId = UUID.randomUUID();
-        String nonAdminToken = createUserToken(userId);
+        UUID nonAdminId = UUID.randomUUID();
+        UUID targetUserId = UUID.randomUUID();
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", nonAdminId);
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", targetUserId);
+        String nonAdminToken = tokens.issue(nonAdminId.toString());
 
         mvc.perform(get("/api/admin/users")
                         .header("Authorization", bearer(nonAdminToken)))
                 .andExpect(status().isForbidden());
 
-        mvc.perform(delete("/api/admin/users/" + userId)
+        mvc.perform(delete("/api/admin/users/" + targetUserId)
                         .header("Authorization", bearer(nonAdminToken)))
                 .andExpect(status().isForbidden());
 
-        Integer remainingUsers = jdbc.queryForObject(
+        Integer remaining = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM app_users WHERE id = ?",
                 Integer.class,
-                userId);
-        assertTrue(remainingUsers != null && remainingUsers == 1);
+                targetUserId);
+
+        assertTrue(remaining != null && remaining == 1);
     }
 
     @Test
-    void adminUserRoutesRequireAuthentication() throws Exception {
+    void adminRoutesRequireAuthentication() throws Exception {
+        mvc.perform(get("/api/admin/guardians"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(delete("/api/admin/guardians/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+
         mvc.perform(get("/api/admin/users"))
                 .andExpect(status().isUnauthorized());
 
@@ -187,23 +251,30 @@ class AdminUserModerationIntegrationTest {
     }
 
     @Test
-    void deleteUserRejectsAnInvalidUserId() throws Exception {
+    void adminUserDeleteRejectsAnInvalidUserId() throws Exception {
         mvc.perform(delete("/api/admin/users/not-a-uuid")
                         .header("Authorization", bearer(adminToken())))
                 .andExpect(status().isBadRequest());
     }
 
-    private String createUserToken(UUID userId) {
-        jdbc.update("INSERT INTO app_users (id) VALUES (?)", userId);
-        return tokens.issue(userId.toString());
-    }
-
-    private void createGuardian(String userToken) throws Exception {
-        mvc.perform(post("/api/guardians")
+    private String createGuardian(String userToken) throws Exception {
+        String response = mvc.perform(post("/api/guardians")
                         .header("Authorization", bearer(userToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(DRAWING))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode guardian = json.readTree(response);
+        return guardian.path("id").asText();
+    }
+
+    private String newUserToken() {
+        UUID userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", userId);
+        return tokens.issue(userId.toString());
     }
 
     private String adminToken() {
