@@ -17,6 +17,7 @@ import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/gua
 import type { Guardian } from './guardians/guardian';
 import UserProfileScreen from './users/UserProfileScreen';
 import type { UserProfile } from './users/userApi';
+import UserStatsScreen from './users/UserStatsScreen';
 
 type Props = {
   token: string;
@@ -30,6 +31,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   const [creating, setCreating] = useState(false);
   const [viewingProfile, setViewingProfile] = useState(false);
   const [viewingAdmin, setViewingAdmin] = useState(false);
+  const [viewingStats, setViewingStats] = useState(false);
   const [welcomeName, setWelcomeName] = useState(displayName);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,15 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
             token={token}
             onClose={() => setViewingAdmin(false)}
             onSessionExpired={onSessionExpired}
+        />
+    );
+  }
+
+  if (viewingStats) {
+    return (
+        <UserStatsScreen
+            guardians={guardians}
+            onClose={() => setViewingStats(false)}
         />
     );
   }
@@ -194,6 +205,15 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
                 style={styles.navButton}
             >
               <Text style={styles.navLabel}>Admin</Text>
+            </Pressable>
+          </View>
+          <View style={styles.navSlot}>
+            <Pressable
+                accessibilityRole="button"
+                onPress={() => setViewingStats(true)}
+                style={styles.navButton}
+            >
+              <Text style={styles.navLabel}>Stats</Text>
             </Pressable>
           </View>
         </View>
