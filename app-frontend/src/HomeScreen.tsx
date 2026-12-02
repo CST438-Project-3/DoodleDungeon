@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from './api';
+import AdminGuardianModerationScreen from './admin/AdminGuardianModerationScreen';
 import CreateGuardianScreen from './guardians/CreateGuardianScreen';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
@@ -28,6 +29,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   const [guardians, setGuardians] = useState<SavedGuardian[]>([]);
   const [creating, setCreating] = useState(false);
   const [viewingProfile, setViewingProfile] = useState(false);
+  const [viewingAdmin, setViewingAdmin] = useState(false);
   const [welcomeName, setWelcomeName] = useState(displayName);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +82,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
+  if (viewingAdmin) {
+    return (
+        <AdminGuardianModerationScreen
+            token={token}
+            onClose={() => setViewingAdmin(false)}
+            onSessionExpired={onSessionExpired}
+        />
+    );
+  }
+
   return (
       <View style={styles.page}>
         <View style={styles.header}>
@@ -116,7 +128,9 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
           {!loading && !error && guardians.length === 0 && (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>Your dungeon starts here</Text>
-                <Text style={styles.subtitle}>Tap + below to draw and save your first guardian.</Text>
+                <Text style={styles.subtitle}>
+                  Tap + below to draw and save your first guardian.
+                </Text>
               </View>
           )}
           <View style={styles.cards}>
@@ -171,6 +185,15 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
             >
               <Text style={styles.disabledLabel}>My rosters</Text>
               <Text style={styles.wipLabel}>WIP</Text>
+            </Pressable>
+          </View>
+          <View style={styles.navSlot}>
+            <Pressable
+                accessibilityRole="button"
+                onPress={() => setViewingAdmin(true)}
+                style={styles.navButton}
+            >
+              <Text style={styles.navLabel}>Admin</Text>
             </Pressable>
           </View>
         </View>
@@ -228,10 +251,10 @@ const styles = StyleSheet.create({
     borderTopColor: '#d8dfd9',
   },
   navSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  disabledButton: { backgroundColor: '#eef0ed', borderRadius: 8, paddingHorizontal: 12 },
-  disabledLabel: { color: '#7c877f', fontSize: 16, fontWeight: '600' },
-  wipLabel: { color: '#7c877f', fontSize: 11, fontWeight: '700' },
-  navButton: { minWidth: 100, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  disabledButton: { backgroundColor: '#eef0ed', borderRadius: 8, paddingHorizontal: 8 },
+  disabledLabel: { color: '#7c877f', fontSize: 14, fontWeight: '600' },
+  wipLabel: { color: '#7c877f', fontSize: 10, fontWeight: '700' },
+  navButton: { minWidth: 72, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   navLabel: { color: '#263a35', fontSize: 16, fontWeight: '600' },
   addButton: {
     width: 52,
