@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '../src/api';
-import AdminGuardianModerationScreen from '../src/admin/AdminGuardianModerationScreen';
+import AdminModerationScreen from '../src/admin/AdminModerationScreen';
 import {
     deleteModerationGuardian,
     listModerationGuardians,
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 test('loads guardians with their owner and class information', async () => {
-    await render(<AdminGuardianModerationScreen {...makeProps()} />);
+    await render(<AdminModerationScreen {...makeProps()} />);
 
     expect(await screen.findByText('Moon Drake')).toBeOnTheScreen();
     expect(screen.getByText('Class: Mage')).toBeOnTheScreen();
@@ -47,7 +47,7 @@ test('loads guardians with their owner and class information', async () => {
 test('shows an empty state when there are no guardians to review', async () => {
     jest.mocked(listModerationGuardians).mockResolvedValue([]);
 
-    await render(<AdminGuardianModerationScreen {...makeProps()} />);
+    await render(<AdminModerationScreen {...makeProps()} />);
 
     expect(
         await screen.findByText('There are no guardians to review.'),
@@ -59,7 +59,7 @@ test('shows an access denied message when the backend returns 403', async () => 
         new ApiError('Admin access is required.', 403),
     );
 
-    await render(<AdminGuardianModerationScreen {...makeProps()} />);
+    await render(<AdminModerationScreen {...makeProps()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
         'Your account does not have administrator access.',
@@ -67,7 +67,7 @@ test('shows an access denied message when the backend returns 403', async () => 
 });
 
 test('requires confirmation before removing a guardian', async () => {
-    await render(<AdminGuardianModerationScreen {...makeProps()} />);
+    await render(<AdminModerationScreen {...makeProps()} />);
 
     await screen.findByText('Moon Drake');
     await fireEvent.press(screen.getByRole('button', { name: 'Remove guardian' }));
@@ -83,7 +83,7 @@ test('requires confirmation before removing a guardian', async () => {
 });
 
 test('removes a guardian after confirmation', async () => {
-    await render(<AdminGuardianModerationScreen {...makeProps()} />);
+    await render(<AdminModerationScreen {...makeProps()} />);
 
     await screen.findByText('Moon Drake');
     await fireEvent.press(screen.getByRole('button', { name: 'Remove guardian' }));
@@ -108,7 +108,7 @@ test('asks the app to sign in again when the API returns 401', async () => {
     );
     const props = makeProps();
 
-    await render(<AdminGuardianModerationScreen {...props} />);
+    await render(<AdminModerationScreen {...props} />);
 
     await waitFor(() => expect(props.onSessionExpired).toHaveBeenCalledTimes(1));
 });

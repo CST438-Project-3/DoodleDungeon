@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from './api';
-import AdminGuardianModerationScreen from './admin/AdminGuardianModerationScreen';
+import AdminModerationScreen from './admin/AdminModerationScreen';
 import CreateGuardianScreen from './guardians/CreateGuardianScreen';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
@@ -86,7 +86,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
 
   if (viewingAdmin) {
     return (
-        <AdminGuardianModerationScreen
+        <AdminModerationScreen
             token={token}
             onClose={() => setViewingAdmin(false)}
             onSessionExpired={onSessionExpired}
