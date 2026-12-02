@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import HomeScreen from '../src/HomeScreen';
 import { listGuardians } from '../src/guardians/guardianApi';
-import { listModerationGuardians } from '../src/admin/adminApi';
+import {
+    deleteModerationGuardian,
+    deleteModerationUser,
+    listModerationGuardians,
+    listModerationUsers,
+} from '../src/admin/adminApi';
 import { getMyProfile } from '../src/users/userApi';
 import type { AdminGuardian } from '../src/admin/adminApi';
 import type { UserProfile } from '../src/users/userApi';
@@ -27,6 +32,8 @@ jest.mock('react-native-svg', () => ({
 jest.mock('../src/admin/adminApi', () => ({
     listModerationGuardians: jest.fn(),
     deleteModerationGuardian: jest.fn(),
+    listModerationUsers: jest.fn(),
+    deleteModerationUser: jest.fn(),
 }));
 
 jest.mock('../src/users/userApi', () => ({
@@ -55,6 +62,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(listGuardians).mockResolvedValue([]);
     jest.mocked(listModerationGuardians).mockResolvedValue([guardian]);
+    jest.mocked(listModerationUsers).mockResolvedValue([]);
     jest.mocked(getMyProfile).mockResolvedValue(profile);
 });
 
@@ -68,9 +76,12 @@ test('opens guardian moderation from the signed-in home screen', async () => {
         />,
     );
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Admin' }));
+    await fireEvent.press(
+        await screen.findByRole('button', { name: 'Admin' }),
+    );
 
     expect(await screen.findByText('Guardian moderation')).toBeOnTheScreen();
     expect(await screen.findByText('Moon Drake')).toBeOnTheScreen();
     expect(listModerationGuardians).toHaveBeenCalledWith('admin-token');
+    expect(listModerationUsers).toHaveBeenCalledWith('admin-token');
 });
