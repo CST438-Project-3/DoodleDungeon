@@ -111,7 +111,18 @@ class GuardianIntegrationTest {
         mvc.perform(get("/api/guardians").header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
         mvc.perform(get("/api/guardians/" + saved.path("id").asText()).header("Authorization", "Bearer " + otherToken))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("not_found"))
+                .andExpect(jsonPath("$.message").value("Guardian not found"));
+    }
+
+    @Test
+    void healthEndpointIsPublicAndDoesNotExposeComponentDetails() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist())
+                .andExpect(header().exists("X-Request-Id"));
     }
 
     @Test

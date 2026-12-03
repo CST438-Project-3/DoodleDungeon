@@ -129,11 +129,15 @@ class AdminGuardianIntegrationTest {
 
         mvc.perform(get("/api/admin/guardians")
                         .header("Authorization", bearer(nonAdminToken)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("request_failed"))
+                .andExpect(jsonPath("$.message").value("Admin access is required."));
 
         mvc.perform(delete("/api/admin/guardians/" + guardianId)
                         .header("Authorization", bearer(nonAdminToken)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("request_failed"))
+                .andExpect(jsonPath("$.message").value("Admin access is required."));
 
         Integer remaining = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM guardians WHERE id = ?",

@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -62,6 +63,18 @@ class RosterControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("unauthorized"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void databaseUnavailableReturnsSafeServiceUnavailableResponse() throws Exception {
+        given(rosterService.findByOwner(USER_ID))
+                .willThrow(new DataAccessResourceFailureException("database unavailable"));
+
+        mockMvc.perform(get("/api/user/rosters").principal(principal(USER_ID)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("service_unavailable"))
+                .andExpect(jsonPath("$.message")
+                        .value("The service is temporarily unavailable. Please try again later."));
     }
 
     @Test
