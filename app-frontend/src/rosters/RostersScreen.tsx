@@ -5,7 +5,7 @@ import { Roster, RosterClient, RosterGuardian, RosterRequestError, rosterClient 
 interface Props {
   token: string | null;
   guardians?: RosterGuardian[];
-  onClose: () => void;
+  onClose?: () => void;
   // Keep expired-session behavior consistent with the other authenticated screens.
   onSessionExpired?: () => void;
   // Optional: tests can supply fake responses. Normal app usage defaults to the real HTTP client.
@@ -18,7 +18,7 @@ export default function RostersScreen({
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text accessibilityRole="header" style={styles.heading}>My rosters</Text>
-      <Button title="Back" onPress={onClose} />
+      {onClose && <Button title="Back" onPress={onClose} />}
       {token?.trim()
         ? <SignedInRosters key={token} token={token} guardians={guardians} client={client}
           onSessionExpired={onSessionExpired} />
