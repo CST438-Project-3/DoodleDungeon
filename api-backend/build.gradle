@@ -3,7 +3,7 @@ plugins {
     // Instruments Java bytecode during tests and turns the recorded execution data into coverage reports.
     id 'jacoco'
     // Adds Spring Boot run/package tasks and version-aware application conventions.
-    id 'org.springframework.boot' version '4.1.2'
+    id 'org.springframework.boot' version '4.2.0'
 }
 
 group = 'com.cst438.doodledungeon'
