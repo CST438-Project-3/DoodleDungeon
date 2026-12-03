@@ -29,3 +29,10 @@ credentials*.json
 /app-frontend/ios/
 *.tsbuildinfo
 npm-debug.log*
+
+# Playwright output (tests and configuration remain tracked).
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.cache/
+**/playwright/.auth/

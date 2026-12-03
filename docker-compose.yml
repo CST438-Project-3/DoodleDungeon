@@ -46,7 +46,7 @@ services:
     volumes:
       - ./api-backend:/workspace
       - backend-gradle-cache:/home/gradle/.gradle
-    command: ["gradle", "--no-daemon", "test"]
+    command: ["gradle", "--no-daemon", "coverage"]
     depends_on:
       db:
         condition: service_healthy

@@ -83,6 +83,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
       token={token}
       guardians={rosterGuardians}
       onClose={() => setShowRosters(false)}
+      onSessionExpired={onSessionExpired}
     />;
   }
 

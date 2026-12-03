@@ -1,11 +1,13 @@
 plugins {
     id 'java'
+    // Instruments Java bytecode during tests and turns the recorded execution data into coverage reports.
+    id 'jacoco'
     // Adds Spring Boot run/package tasks and version-aware application conventions.
     id 'org.springframework.boot' version '4.1.2'
 }
 
 group = 'com.cst438.doodledungeon'
-version = '0.1.0-SNAPSHOT'
+version = '0.3.0-SNAPSHOT'
 
 java {
     toolchain {
@@ -43,6 +45,25 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Always create a coverage report after the tests, including when `test` is run by CI or Compose.
+    finalizedBy tasks.named('jacocoTestReport')
+}
+
+tasks.named('jacocoTestReport') {
+    // The report needs the execution data produced by the test task.
+    dependsOn tasks.named('test')
+    reports {
+        // XML is machine-readable for CI services; HTML is the report people open locally.
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+}
+
+tasks.register('coverage') {
+    group = 'verification'
+    description = 'Runs backend tests and generates the JaCoCo HTML and XML coverage reports.'
+    dependsOn tasks.named('jacocoTestReport')
 }
 
 tasks.named('wrapper') {

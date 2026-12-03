@@ -1,31 +1,40 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Roster, RosterClient, RosterGuardian, rosterClient } from './roster';
+import { Roster, RosterClient, RosterGuardian, RosterRequestError, rosterClient } from './roster';
 
 interface Props {
   token: string | null;
   guardians?: RosterGuardian[];
   onClose: () => void;
+  // Keep expired-session behavior consistent with the other authenticated screens.
+  onSessionExpired?: () => void;
+  // Optional: tests can supply fake responses. Normal app usage defaults to the real HTTP client.
   client?: RosterClient;
 }
 
 export default function RostersScreen({
-  token, guardians = [], onClose, client = rosterClient,
+  token, guardians = [], onClose, onSessionExpired, client = rosterClient,
 }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text accessibilityRole="header" style={styles.heading}>My rosters</Text>
       <Button title="Back" onPress={onClose} />
       {token?.trim()
-        ? <SignedInRosters key={token} token={token} guardians={guardians} client={client} />
+        ? <SignedInRosters key={token} token={token} guardians={guardians} client={client}
+          onSessionExpired={onSessionExpired} />
         : <Text style={styles.message}>Sign in to view and manage your rosters.</Text>}
     </ScrollView>
   );
 }
 
-function SignedInRosters({
-  token, guardians, client,
-}: { token: string; guardians: RosterGuardian[]; client: RosterClient }) {
+function SignedInRosters({ token, guardians, client, onSessionExpired }: {
+  token: string;
+  guardians: RosterGuardian[];
+  client: RosterClient;
+  onSessionExpired?: () => void;
+}) {
+  // useState keeps values between renders. Calling the setter tells React to redraw the screen.
+  // Roster[] describes an array of the response type defined in roster.ts.
   const [rosters, setRosters] = useState<Roster[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -50,7 +59,7 @@ function SignedInRosters({
         }
       })
       .catch((failure: unknown) => {
-        if (active) setError(errorMessage(failure));
+        if (active) handleFailure(failure, setError, onSessionExpired);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -85,7 +94,7 @@ function SignedInRosters({
       const updated = await client.updateMembers(token, id, editingGuardianIds);
       setRosters(previous => previous.map(roster => roster.rosterId === id ? updated : roster));
     } catch (failure) {
-      setError(errorMessage(failure));
+      handleFailure(failure, setError, onSessionExpired);
     } finally {
       setSaving(false);
     }
@@ -100,7 +109,7 @@ function SignedInRosters({
       setSelectedId(previous => previous === id ? null : previous);
       setDeleteId(null);
     } catch (failure) {
-      setError(errorMessage(failure));
+      handleFailure(failure, setError, onSessionExpired);
     } finally {
       setSaving(false);
     }
@@ -184,6 +193,18 @@ function SignedInRosters({
 
 function errorMessage(failure: unknown): string {
   return failure instanceof Error ? failure.message : 'Unable to load or save rosters. Please try again.';
+}
+
+function handleFailure(
+  failure: unknown,
+  setError: (message: string | null) => void,
+  onSessionExpired?: () => void,
+) {
+  if (failure instanceof RosterRequestError && failure.status === 401 && onSessionExpired) {
+    onSessionExpired();
+    return;
+  }
+  setError(errorMessage(failure));
 }
 
 const styles = StyleSheet.create({
