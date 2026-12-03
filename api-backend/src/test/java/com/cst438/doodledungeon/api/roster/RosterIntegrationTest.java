@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,9 +87,17 @@ class RosterIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"members\":[]}"))
                 .andExpect(status().isNotFound());
+        mvc.perform(put("/api/user/rosters/{rosterId}", rosterId)
+                        .header("Authorization", bearer(otherToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"members\":[\"" + guardianTwo + "\"]}"))
+                .andExpect(status().isNotFound());
         mvc.perform(delete("/api/user/rosters/{rosterId}", rosterId)
                         .header("Authorization", bearer(otherToken)))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/user/rosters").header("Authorization", bearer(ownerToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].members[0].id").value(guardianOne.toString()));
 
         mvc.perform(patch("/api/user/rosters/{rosterId}", rosterId)
                         .header("Authorization", bearer(ownerToken))
