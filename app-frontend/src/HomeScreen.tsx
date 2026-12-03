@@ -15,9 +15,9 @@ import CreateGuardianScreen from './guardians/CreateGuardianScreen';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
 import type { Guardian } from './guardians/guardian';
-import UserProfileScreen from './users/UserProfileScreen';
+import UserSettingsScreen from './users/UserSettingsScreen';
 import type { UserProfile } from './users/userApi';
-import UserStatsScreen from './users/UserStatsScreen';
+import UserProfileScreen from './users/UserProfileScreen';
 
 type Props = {
   token: string;
@@ -74,7 +74,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
 
   if (viewingProfile) {
     return (
-        <UserProfileScreen
+        <UserSettingsScreen
             token={token}
             onClose={() => setViewingProfile(false)}
             onSessionExpired={onSessionExpired}
@@ -96,7 +96,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
 
   if (viewingStats) {
     return (
-        <UserStatsScreen
+        <UserProfileScreen
             guardians={guardians}
             onClose={() => setViewingStats(false)}
         />

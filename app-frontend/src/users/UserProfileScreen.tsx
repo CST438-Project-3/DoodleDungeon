@@ -6,57 +6,46 @@ import {
     ScrollView,
     StyleSheet,
     Text,
-    TextInput,
     View,
 } from 'react-native';
 import { ApiError } from '../api';
-import {
-    deleteMyAccount,
-    getMyProfile,
-    updateMyProfile,
-    type UserProfile,
-} from './userApi';
+import type { SavedGuardian } from '../guardians/guardianApi';
+import { getMyProfile, type UserProfile } from './userApi';
 
 type Props = {
     token: string;
+    guardians: SavedGuardian[];
     onClose: () => void;
     onSessionExpired: () => void;
-    onAccountDeleted: () => void;
-    onProfileUpdated: (profile: UserProfile) => void;
 };
+
+const guardianClasses = ['Warrior', 'Brawler', 'Ranger', 'Mage'] as const;
 
 export default function UserProfileScreen({
                                               token,
+                                              guardians,
                                               onClose,
                                               onSessionExpired,
-                                              onAccountDeleted,
-                                              onProfileUpdated,
                                           }: Props) {
     const [profile, setProfile] = useState<UserProfile | null>(null);
-    const [displayName, setDisplayName] = useState('');
     const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
-    const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
 
     const loadProfile = useCallback(async () => {
         setLoading(true);
         setError(null);
-        setNotice(null);
 
         try {
-            const currentProfile = await getMyProfile(token);
-            setProfile(currentProfile);
-            setDisplayName(currentProfile.displayName ?? '');
+            setProfile(await getMyProfile(token));
         } catch (problem) {
             if (problem instanceof ApiError && problem.status === 401) {
                 onSessionExpired();
             } else if (problem instanceof ApiError && problem.status === 404) {
                 setError('Your profile could not be found.');
             } else {
-                setError('Unable to load your profile. Check that the API is running, then retry.');
+                setError(
+                    'Unable to load your profile. Check that the API is running, then retry.',
+                );
             }
         } finally {
             setLoading(false);
@@ -67,193 +56,207 @@ export default function UserProfileScreen({
         void loadProfile();
     }, [loadProfile]);
 
-    async function saveProfile() {
-        const trimmedName = displayName.trim();
+    const classCounts = guardianClasses.map(guardianClass => ({
+        guardianClass,
+        count: guardians.filter(
+            guardian => guardian.guardianClass === guardianClass,
+        ).length,
+    }));
 
-        if (!trimmedName) {
-            setError('Display name cannot be blank.');
-            return;
-        }
+    const mostRecentGuardian = [...guardians].sort(
+        (first, second) =>
+            Date.parse(second.createdAt) - Date.parse(first.createdAt),
+    )[0];
 
-        setSaving(true);
-        setError(null);
-        setNotice(null);
-
-        try {
-            const updatedProfile = await updateMyProfile(token, trimmedName);
-            setProfile(updatedProfile);
-            setDisplayName(updatedProfile.displayName ?? '');
-            onProfileUpdated(updatedProfile);
-            setNotice('Profile saved.');
-        } catch (problem) {
-            if (problem instanceof ApiError && problem.status === 401) {
-                onSessionExpired();
-            } else if (problem instanceof ApiError && problem.status === 404) {
-                setError('Your profile could not be found.');
-            } else {
-                setError(problem instanceof Error ? problem.message : 'Unable to save your profile.');
-            }
-        } finally {
-            setSaving(false);
-        }
-    }
-
-    async function confirmAccountDeletion() {
-        setDeleting(true);
-        setError(null);
-
-        try {
-            await deleteMyAccount(token);
-            onAccountDeleted();
-        } catch (problem) {
-            if (problem instanceof ApiError && problem.status === 401) {
-                onSessionExpired();
-            } else if (problem instanceof ApiError && problem.status === 404) {
-                setError('Your profile could not be found.');
-            } else {
-                setError(problem instanceof Error ? problem.message : 'Unable to delete your account.');
-            }
-        } finally {
-            setDeleting(false);
-            setConfirmingDelete(false);
+    let recentDate = 'Unknown date';
+    if (mostRecentGuardian) {
+        const parsedDate = new Date(mostRecentGuardian.createdAt);
+        if (!Number.isNaN(parsedDate.getTime())) {
+            recentDate = parsedDate.toLocaleDateString();
         }
     }
 
     return (
         <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Your profile</Text>
-    <Button title="Back" onPress={onClose} />
-    </View>
-
-    {loading && <ActivityIndicator accessibilityLabel="Loading profile" />}
-
-    {!loading && profile && (
-        <View style={styles.content}>
-            {profile.avatarUrl ? (
-                    <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
-    ) : null}
-
-        <Text style={styles.label}>Email</Text>
-            <Text style={styles.value}>{profile.email || 'No email available'}</Text>
-
-        <Text style={styles.label}>Display name</Text>
-    <TextInput
-        accessibilityLabel="Display name"
-        value={displayName}
-        onChangeText={setDisplayName}
-        maxLength={100}
-        autoCapitalize="words"
-        style={styles.input}
-        />
-
-        <Button
-        title={saving ? 'Saving...' : 'Save profile'}
-        disabled={saving || deleting}
-        onPress={() => void saveProfile()}
-        />
-
-        {confirmingDelete ? (
-            <View style={styles.deleteConfirmation}>
-            <Text style={styles.deleteWarning}>
-                Delete your account and related data? This cannot be undone.
-        </Text>
-        <Button
-            title={deleting ? 'Deleting...' : 'Confirm account deletion'}
-            disabled={deleting || saving}
-            onPress={() => void confirmAccountDeletion()}
-            color="#b3261e"
-            />
-            <Button
-                title="Cancel"
-            disabled={deleting}
-            onPress={() => setConfirmingDelete(false)}
-            />
+            <View style={styles.header}>
+                <Text accessibilityRole="header" style={styles.title}>
+                    Your profile
+                </Text>
+                <Button title="Back" onPress={onClose} />
             </View>
-        ) : (
-            <View style={styles.deleteButton}>
-            <Button
-                title="Delete account"
-            disabled={saving || deleting}
-            onPress={() => setConfirmingDelete(true)}
-            color="#b3261e"
-                />
+
+            {loading && (
+                <ActivityIndicator accessibilityLabel="Loading profile" />
+            )}
+
+            {!loading && profile && (
+                <View style={styles.profileCard}>
+                    {profile.avatarUrl ? (
+                        <Image
+                            accessibilityLabel="Profile picture"
+                            source={{ uri: profile.avatarUrl }}
+                            style={styles.avatar}
+                        />
+                    ) : null}
+
+                    <Text style={styles.displayName}>
+                        {profile.displayName || 'DoodleDungeon player'}
+                    </Text>
+                    <Text style={styles.email}>
+                        {profile.email || 'No email available'}
+                    </Text>
                 </View>
-        )}
-        </View>
-    )}
+            )}
 
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+            {!loading && error ? (
+                <View style={styles.message}>
+                    <Text accessibilityRole="alert" style={styles.error}>
+                        {error}
+                    </Text>
+                    <Button title="Retry" onPress={() => void loadProfile()} />
+                </View>
+            ) : null}
 
-            {!loading && error && (
-            <Button title="Retry" onPress={() => void loadProfile()} />
-        )}
-            </ScrollView>
-        );
-        }
+            <View style={styles.totalCard}>
+                <Text style={styles.totalNumber}>{guardians.length}</Text>
+                <Text style={styles.totalLabel}>
+                    {guardians.length === 1
+                        ? 'guardian created'
+                        : 'guardians created'}
+                </Text>
+            </View>
 
-        const styles = StyleSheet.create({
-            page: {
-                flexGrow: 1,
-                padding: 24,
-                gap: 16,
-                backgroundColor: '#f4f1eb',
-            },
-            header: {
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-            },
-            title: {
-                fontSize: 26,
-                fontWeight: '800',
-                color: '#263a35',
-            },
-            content: {
-                gap: 12,
-                maxWidth: 520,
-                width: '100%',
-            },
-            avatar: {
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-            },
-            label: {
-                color: '#52615a',
-                fontWeight: '700',
-            },
-            value: {
-                color: '#263a35',
-            },
-            input: {
-                minHeight: 48,
-                borderWidth: 1,
-                borderColor: '#bac5bc',
-                borderRadius: 8,
-                backgroundColor: '#ffffff',
-                paddingHorizontal: 12,
-                color: '#263a35',
-            },
-            deleteButton: {
-                marginTop: 24,
-            },
-            deleteConfirmation: {
-                gap: 8,
-                marginTop: 16,
-                padding: 16,
-                backgroundColor: '#ffffff',
-                borderRadius: 8,
-            },
-            deleteWarning: {
-                color: '#7d1a14',
-                lineHeight: 22,
-            },
-            error: {
-                color: '#b3261e',
-            },
-            notice: {
-                color: '#276749',
-            },
-        });
+            <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.heading}>
+                    Guardians by class
+                </Text>
+
+                {classCounts.map(({ guardianClass, count }) => (
+                    <View style={styles.classRow} key={guardianClass}>
+                        <Text style={styles.className}>{guardianClass}</Text>
+                        <Text style={styles.classCount}>{count}</Text>
+                    </View>
+                ))}
+            </View>
+
+            <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.heading}>
+                    Latest guardian
+                </Text>
+
+                {mostRecentGuardian ? (
+                    <>
+                        <Text style={styles.recentName}>
+                            {mostRecentGuardian.name || 'Unnamed guardian'}
+                        </Text>
+                        <Text style={styles.detail}>
+                            Class: {mostRecentGuardian.guardianClass}
+                        </Text>
+                        <Text style={styles.detail}>
+                            Created: {recentDate}
+                        </Text>
+                    </>
+                ) : (
+                    <Text style={styles.detail}>
+                        Create a guardian to see your first stats here.
+                    </Text>
+                )}
+            </View>
+        </ScrollView>
+    );
+}
+
+const styles = StyleSheet.create({
+    page: {
+        flexGrow: 1,
+        padding: 24,
+        gap: 20,
+        backgroundColor: '#f4f1eb',
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    title: {
+        fontSize: 26,
+        fontWeight: '800',
+        color: '#263a35',
+    },
+    profileCard: {
+        alignItems: 'center',
+        padding: 20,
+        gap: 8,
+        borderRadius: 12,
+        backgroundColor: '#ffffff',
+    },
+    avatar: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+    },
+    displayName: {
+        fontSize: 21,
+        fontWeight: '700',
+        color: '#263a35',
+    },
+    email: {
+        color: '#52615a',
+    },
+    message: {
+        alignItems: 'flex-start',
+        gap: 8,
+    },
+    error: {
+        color: '#b3261e',
+    },
+    totalCard: {
+        alignItems: 'center',
+        padding: 24,
+        gap: 4,
+        borderRadius: 12,
+        backgroundColor: '#ffffff',
+    },
+    totalNumber: {
+        fontSize: 40,
+        fontWeight: '800',
+        color: '#315d4e',
+    },
+    totalLabel: {
+        fontSize: 16,
+        color: '#52615a',
+    },
+    section: {
+        padding: 16,
+        gap: 12,
+        borderRadius: 12,
+        backgroundColor: '#ffffff',
+    },
+    heading: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: '#263a35',
+    },
+    classRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#e2e7e2',
+    },
+    className: {
+        color: '#263a35',
+    },
+    classCount: {
+        fontWeight: '700',
+        color: '#263a35',
+    },
+    recentName: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: '#263a35',
+    },
+    detail: {
+        color: '#52615a',
+    },
+});

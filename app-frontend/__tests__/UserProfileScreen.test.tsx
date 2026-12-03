@@ -1,17 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '../src/api';
+import type { SavedGuardian } from '../src/guardians/guardianApi';
 import UserProfileScreen from '../src/users/UserProfileScreen';
-import {
-    deleteMyAccount,
-    getMyProfile,
-    updateMyProfile,
-    type UserProfile,
-} from '../src/users/userApi';
+import { getMyProfile, type UserProfile } from '../src/users/userApi';
 
 jest.mock('../src/users/userApi', () => ({
     getMyProfile: jest.fn(),
-    updateMyProfile: jest.fn(),
-    deleteMyAccount: jest.fn(),
 }));
 
 const profile: UserProfile = {
@@ -21,82 +15,70 @@ const profile: UserProfile = {
     avatarUrl: null,
 };
 
-function makeProps() {
+function makeGuardian(
+    id: string,
+    name: string,
+    guardianClass: 'Warrior' | 'Brawler' | 'Ranger' | 'Mage',
+    createdAt: string,
+): SavedGuardian {
+    return {
+        id,
+        name,
+        guardianClass,
+        createdAt,
+        artUrl: '',
+        strokes: [],
+    } as unknown as SavedGuardian;
+}
+
+const guardians: SavedGuardian[] = [
+    makeGuardian('guardian-1', 'Moss', 'Warrior', '2026-12-01T10:00:00Z'),
+    makeGuardian('guardian-2', 'Ember', 'Warrior', '2026-12-02T10:00:00Z'),
+    makeGuardian('guardian-3', 'Moon Drake', 'Mage', '2026-12-03T10:00:00Z'),
+];
+
+function makeProps(overrides: Partial<{
+    token: string;
+    guardians: SavedGuardian[];
+    onClose: jest.Mock;
+    onSessionExpired: jest.Mock;
+}> = {}) {
     return {
         token: 'user-token',
+        guardians,
         onClose: jest.fn(),
         onSessionExpired: jest.fn(),
-        onAccountDeleted: jest.fn(),
-        onProfileUpdated: jest.fn(),
+        ...overrides,
     };
 }
 
 beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(getMyProfile).mockResolvedValue(profile);
-    jest.mocked(updateMyProfile).mockResolvedValue(profile);
-    jest.mocked(deleteMyAccount).mockResolvedValue(undefined);
 });
 
-test('loads and displays the signed-in user profile', async () => {
+test('loads the signed-in user profile and guardian stats', async () => {
     await render(<UserProfileScreen {...makeProps()} />);
 
-    expect(await screen.findByText('player@example.com')).toBeOnTheScreen();
-    expect(await screen.findByDisplayValue('Dungeon Player')).toBeOnTheScreen();
+    expect(await screen.findByText('Dungeon Player')).toBeOnTheScreen();
+    expect(screen.getByText('player@example.com')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toBeOnTheScreen();
+    expect(screen.getByText('Guardians by class')).toBeOnTheScreen();
+    expect(screen.getByText('Moon Drake')).toBeOnTheScreen();
+    expect(screen.getByText('Class: Mage')).toBeOnTheScreen();
     expect(getMyProfile).toHaveBeenCalledWith('user-token');
 });
 
-test('trims and saves the changed display name', async () => {
-    const updatedProfile = { ...profile, displayName: 'Updated Player' };
-    jest.mocked(updateMyProfile).mockResolvedValue(updatedProfile);
-    const props = makeProps();
-
-    await render(<UserProfileScreen {...props} />);
-    await screen.findByDisplayValue('Dungeon Player');
-
-    await fireEvent.changeText(
-        screen.getByLabelText('Display name'),
-        '  Updated Player  ',
+test('shows an empty stats message when the user has no guardians', async () => {
+    await render(
+        <UserProfileScreen {...makeProps({ guardians: [] })} />,
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
 
-    expect(await screen.findByText('Profile saved.')).toBeOnTheScreen();
-    expect(updateMyProfile).toHaveBeenCalledWith('user-token', 'Updated Player');
-    expect(props.onProfileUpdated).toHaveBeenCalledWith(updatedProfile);
-});
-
-test('rejects a blank display name without calling the API', async () => {
-    await render(<UserProfileScreen {...makeProps()} />);
-    await screen.findByDisplayValue('Dungeon Player');
-
-    await fireEvent.changeText(screen.getByLabelText('Display name'), '   ');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Display name cannot be blank.',
-    );
-    expect(updateMyProfile).not.toHaveBeenCalled();
-});
-
-test('requires confirmation before deleting the account', async () => {
-    const props = makeProps();
-
-    await render(<UserProfileScreen {...props} />);
-    await screen.findByDisplayValue('Dungeon Player');
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByText('Dungeon Player')).toBeOnTheScreen();
     expect(
-        await screen.findByText(
-            'Delete your account and related data? This cannot be undone.',
-        ),
+        screen.getByText('Create a guardian to see your first stats here.'),
     ).toBeOnTheScreen();
-
-    await fireEvent.press(
-        screen.getByRole('button', { name: 'Confirm account deletion' }),
-    );
-
-    await waitFor(() => expect(deleteMyAccount).toHaveBeenCalledWith('user-token'));
-    expect(props.onAccountDeleted).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText('0')).toHaveLength(5);
 });
 
 test('asks the app to sign in again when profile loading returns 401', async () => {
@@ -107,5 +89,31 @@ test('asks the app to sign in again when profile loading returns 401', async () 
 
     await render(<UserProfileScreen {...props} />);
 
-    await waitFor(() => expect(props.onSessionExpired).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+        expect(props.onSessionExpired).toHaveBeenCalledTimes(1);
+    });
+});
+
+test('shows a retryable message when profile loading fails', async () => {
+    jest.mocked(getMyProfile).mockRejectedValue(new Error('Network unavailable'));
+
+    await render(<UserProfileScreen {...makeProps()} />);
+
+    expect(
+        await screen.findByText(
+            'Unable to load your profile. Check that the API is running, then retry.',
+        ),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeOnTheScreen();
+});
+
+test('returns to the previous screen when Back is pressed', async () => {
+    const props = makeProps();
+
+    await render(<UserProfileScreen {...props} />);
+    await screen.findByText('Dungeon Player');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+
+    expect(props.onClose).toHaveBeenCalledTimes(1);
 });
