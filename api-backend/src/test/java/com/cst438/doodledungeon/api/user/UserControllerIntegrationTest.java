@@ -105,6 +105,47 @@ class UserControllerIntegrationTest {
     }
 
     @Test
+    void profileUpdatesAndDeletionOnlyAffectTheAuthenticatedUser() throws Exception {
+        UUID otherUserId = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO app_users (id, email, display_name, avatar_url)
+                VALUES (?, ?, ?, ?)
+                """,
+                otherUserId,
+                "other-player@example.com",
+                "Other Player",
+                "https://example.com/other-avatar.png"
+        );
+
+        mockMvc.perform(patch("/api/users/me")
+                        .principal(() -> USER_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"Updated Player"}
+                                """))
+                .andExpect(status().isOk());
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "Other Player",
+                jdbcTemplate.queryForObject(
+                        "SELECT display_name FROM app_users WHERE id = ?",
+                        String.class,
+                        otherUserId));
+
+        mockMvc.perform(delete("/api/users/me")
+                        .principal(() -> USER_ID.toString()))
+                .andExpect(status().isNoContent());
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                1,
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM app_users WHERE id = ?",
+                        Integer.class,
+                        otherUserId));
+    }
+
+    @Test
     void patchMyProfileRejectsABlankDisplayName() throws Exception {
         mockMvc.perform(patch("/api/users/me")
                         .principal(() -> USER_ID.toString())
