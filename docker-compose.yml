@@ -43,9 +43,19 @@ services:
       TEST_DATABASE_URL: jdbc:postgresql://db:5432/doodledungeon_test
       TEST_DATABASE_USERNAME: app
       TEST_DATABASE_PASSWORD: app
+      # Testcontainers publishes its temporary databases on the Docker host.
+      # This hostname lets the Gradle container reach those mapped ports.
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      # Linux Docker does not define host.docker.internal automatically.
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./api-backend:/workspace
       - backend-gradle-cache:/home/gradle/.gradle
+      # The integration tests create isolated PostgreSQL containers. This mount
+      # is intentionally limited to the opt-in test service because access to
+      # the Docker socket allows Testcontainers to manage sibling containers.
+      - /var/run/docker.sock:/var/run/docker.sock
     command: ["gradle", "--no-daemon", "coverage"]
     depends_on:
       db:

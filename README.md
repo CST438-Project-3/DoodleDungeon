@@ -34,10 +34,45 @@ screen. Press Ctrl+C to stop the server. On macOS/Linux use `npm` instead of
 
 ## Backend
 
-Copy `api-backend/.env.example` to `api-backend/.env` if it does not already exist.
-Set the provider client IDs/secrets and `APP_JWT_SECRET` (at least 32 random bytes).
+From the repository root on Windows, run the local setup script once in
+PowerShell:
+
+```powershell
+.\scripts\setup-local.ps1
+```
+
+On macOS or Linux, run the equivalent script from a terminal:
+
+```sh
+bash ./scripts/setup-local.sh
+```
+
+The scripts create `api-backend/.env` and `app-frontend/.env` from their tracked
+example files when they are missing. It also generates the backend's local
+`APP_JWT_SECRET` using 32 cryptographically random bytes. Existing environment
+files and existing JWT secrets are preserved, so rerunning either script does not
+replace anyone's local settings or invalidate their current sessions.
+
+After setup, add the provider client IDs and secrets to `api-backend/.env` and
+the matching `EXPO_PUBLIC_*` client IDs to `app-frontend/.env`.
 For Supabase, set `SUPABASE_DB_URL`, `SUPABASE_DB_USERNAME`, and `SUPABASE_DB_PASSWORD`.
 Keep real credentials in the ignored `.env` files.
+
+To start the containerized API and its local PostgreSQL database in the
+background, run:
+
+```powershell
+docker compose up -d api
+```
+
+Confirm that the API is ready with:
+
+```powershell
+curl.exe http://localhost:8080/actuator/health
+```
+
+A healthy response contains `"status":"UP"`. Use `docker compose logs -f api`
+to view the API logs and `docker compose down` to stop the local services.
 
 For a host-run API using the local database, start PostgreSQL from the repository
 root first:
