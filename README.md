@@ -39,17 +39,29 @@ Set the provider client IDs/secrets and `APP_JWT_SECRET` (at least 32 random byt
 For Supabase, set `SUPABASE_DB_URL`, `SUPABASE_DB_USERNAME`, and `SUPABASE_DB_PASSWORD`.
 Keep real credentials in the ignored `.env` files.
 
-From `api-backend/`, in a separate terminal:
+For a host-run API using the local database, start PostgreSQL from the repository
+root first:
+
+```sh
+docker compose up -d dev-db
+```
+
+If you already have `api-backend/.env`, set `SPRING_DATASOURCE_URL` to
+`jdbc:postgresql://localhost:5433/doodledungeon` for this local database.
+
+Then from `api-backend/`:
 
 ```powershell
 ./gradlew.bat bootRun
 ```
 
+On macOS/Linux, run `./gradlew bootRun` instead.
 The shared Supabase demo uses `SPRING_FLYWAY_ENABLED=false` because it still has
 the older dungeon schema; the `art_strokes` guardian column has been added separately.
 Fresh local databases use Flyway migrations. Without Supabase settings,
 `docker compose up -d dev-db api` starts a local API and PostgreSQL database.
-A host-run API connects to that local database at `localhost:5433`.
+A host-run API connects to that local database at `localhost:5433`; the API
+container connects over Compose networking at `dev-db:5432`.
 
 ## Guardian creation demo
 
