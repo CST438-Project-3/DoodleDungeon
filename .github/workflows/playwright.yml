@@ -1,0 +1,32 @@
+name: Playwright Browser Tests
+on:
+  # Run after every branch push so each vertical slice is checked before its PR is ready.
+  push:
+  pull_request:
+    branches: [ main ]
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: app-frontend/package-lock.json
+    - name: Install dependencies
+      working-directory: app-frontend
+      run: npm ci
+    - name: Install Playwright Browsers
+      working-directory: app-frontend
+      run: npx playwright install --with-deps chromium
+    - name: Run Playwright tests
+      working-directory: app-frontend
+      run: npx playwright test
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: playwright-report
+        path: app-frontend/playwright-report/
+        retention-days: 30
