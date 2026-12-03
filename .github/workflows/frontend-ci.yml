@@ -54,7 +54,16 @@ jobs:
           gradle-version: '8.14.4'
 
       - name: Run Spring backend tests
-        run: gradle -p api-backend test bootJar
+        run: gradle -p api-backend coverage bootJar
+
+      - name: Upload backend coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-report
+          path: api-backend/build/reports/jacoco/test/
+          if-no-files-found: warn
+          retention-days: 14
 
   build:
     needs: backend-tests

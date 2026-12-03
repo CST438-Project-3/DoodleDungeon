@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Roster, RosterClient, rosterClient } from './roster';
+import { Roster, RosterClient, RosterRequestError, rosterClient } from './roster';
 
 interface Props {
   // App.tsx passes the token returned by sign-in. Null means there is no session yet.
   token: string | null;
   // The parent decides which screen to show after Back; this component does not own navigation.
   onClose: () => void;
+  // Keep expired-session behavior consistent with the other authenticated screens.
+  onSessionExpired?: () => void;
   // Optional: tests can supply fake responses. Normal app usage defaults to the real HTTP client.
   client?: RosterClient;
 }
 
-export default function RostersScreen({ token, onClose, client = rosterClient }: Props) {
+export default function RostersScreen({ token, onClose, onSessionExpired, client = rosterClient }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text accessibilityRole="header" style={styles.heading}>My rosters</Text>
@@ -21,7 +23,8 @@ export default function RostersScreen({ token, onClose, client = rosterClient }:
         // it does not validate the token's signature or replace authorization on the server.
         // React treats a changed key as a new component and discards the old component's state.
         // This prevents a different session from briefly showing the previous user's rosters.
-        <SignedInRosters key={token} token={token} client={client} />
+        <SignedInRosters key={token} token={token} client={client}
+          onSessionExpired={onSessionExpired} />
       ) : (
         <Text style={styles.message}>Sign in to view and manage your rosters.</Text>
       )}
@@ -29,7 +32,11 @@ export default function RostersScreen({ token, onClose, client = rosterClient }:
   );
 }
 
-function SignedInRosters({ token, client }: { token: string; client: RosterClient }) {
+function SignedInRosters({ token, client, onSessionExpired }: {
+  token: string;
+  client: RosterClient;
+  onSessionExpired?: () => void;
+}) {
   // useState keeps values between renders. Calling the setter tells React to redraw the screen.
   // Roster[] describes an array of the response type defined in roster.ts.
   const [rosters, setRosters] = useState<Roster[]>([]);
@@ -60,7 +67,7 @@ function SignedInRosters({ token, client }: { token: string; client: RosterClien
         }
       })
       .catch((failure: unknown) => {
-        if (active) setError(errorMessage(failure));
+        if (active) handleFailure(failure, setError, onSessionExpired);
       })
       .finally(() => { if (active) setLoading(false); });
     // React runs this cleanup before the next effect or when the screen closes. It does not
@@ -80,7 +87,7 @@ function SignedInRosters({ token, client }: { token: string; client: RosterClien
       setRosters(previous => [...previous, created]);
       setSelectedId(created.rosterId);
     } catch (failure) {
-      setError(errorMessage(failure));
+      handleFailure(failure, setError, onSessionExpired);
     } finally {
       // finally runs on success and failure, so buttons become usable again either way.
       setSaving(false);
@@ -98,7 +105,7 @@ function SignedInRosters({ token, client }: { token: string; client: RosterClien
       setSelectedId(previous => previous === id ? null : previous);
       setDeleteId(null);
     } catch (failure) {
-      setError(errorMessage(failure));
+      handleFailure(failure, setError, onSessionExpired);
     } finally {
       setSaving(false);
     }
@@ -173,6 +180,18 @@ function SignedInRosters({ token, client }: { token: string; client: RosterClien
 function errorMessage(failure: unknown): string {
   // JavaScript can throw any value. Narrow unknown to Error before reading its message.
   return failure instanceof Error ? failure.message : 'Unable to load or save rosters. Please try again.';
+}
+
+function handleFailure(
+  failure: unknown,
+  setError: (message: string | null) => void,
+  onSessionExpired?: () => void,
+) {
+  if (failure instanceof RosterRequestError && failure.status === 401 && onSessionExpired) {
+    onSessionExpired();
+    return;
+  }
+  setError(errorMessage(failure));
 }
 
 const styles = StyleSheet.create({

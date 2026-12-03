@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import RostersScreen from '../RostersScreen';
-import { Roster, RosterClient } from '../roster';
+import { Roster, RosterClient, RosterRequestError } from '../roster';
 
 function makeClient(): jest.Mocked<RosterClient> {
   return {
@@ -38,6 +38,17 @@ describe('RostersScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh rosters' }));
     expect(await screen.findByText('You do not have any rosters yet.')).toBeOnTheScreen();
     expect(client.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the app session when the roster API rejects its token', async () => {
+    const client = makeClient();
+    const onSessionExpired = jest.fn();
+    client.list.mockRejectedValue(new RosterRequestError(401, 'Session expired.'));
+    await render(<RostersScreen token="expired-session" onClose={jest.fn()}
+      onSessionExpired={onSessionExpired} client={client} />);
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('renders markup-looking guardian names as literal text', async () => {

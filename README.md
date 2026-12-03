@@ -143,6 +143,34 @@ npm.cmd run export:web
 
 The web export is written to `app-frontend/dist/`.
 
+### Browser tests with Playwright
+
+Playwright checks user behavior in a real Chromium browser. Its tests live in
+`app-frontend/e2e/`, separate from the Jest unit and component tests. On the
+first local setup, install its browser from `app-frontend/`:
+
+```powershell
+npx.cmd playwright install chromium
+```
+
+Run the browser tests with:
+
+```powershell
+npm.cmd run test:e2e
+```
+
+Playwright starts the Expo web server on port 8081 and stops it after the test
+run. If an Expo server is already running locally, Playwright reuses it. For an
+interactive runner that lets you inspect each step, use
+`npm.cmd run test:e2e:ui`.
+
+The roster browser tests do not call Google OAuth. They create a temporary saved
+session and mock the API responses needed to reach the authenticated home screen.
+This makes them repeatable while login and roster persistence are developed by
+separate slices. The GitHub Actions Playwright workflow installs Chromium and
+runs the same tests for every branch push and for pull requests targeting
+`main`. This lets each vertical slice catch browser regressions before merging.
+
 From the repository root, with Docker Desktop running:
 
 ```powershell
@@ -154,13 +182,29 @@ The Docker build checks TypeScript and exports the web client. It produces a
 verification image, not a running API or web server. CI builds on pull requests
 and publishes the image to GHCR on pushes to `main`.
 
-For backend tests, start the test database with `docker compose up -d db`, then run
-`./gradlew.bat test bootJar` from `api-backend/` with Docker Desktop running.
-Lint the API contract with `npx @redocly/cli lint docs/openapi.yaml`.
+For backend tests and Java coverage, start the test database with
+`docker compose --profile checks up -d db`, then run this from `api-backend/`
+with Docker Desktop running:
+
+```powershell
+.\gradlew.bat coverage
+```
+
+Open `api-backend/build/reports/jacoco/test/html/index.html` to browse coverage
+by package, class, method, line, and branch. The XML version in the same report
+directory is intended for CI tools. JaCoCo measures only the Java backend;
+Jest and Playwright cover the TypeScript frontend separately.
+
+The backend CI job runs the same coverage task and uploads the report as the
+`backend-jacoco-report` workflow artifact. A report shows what ran; it does not
+prove the tests cover every meaningful behavior. Review uncovered branches and
+add tests for expected outcomes rather than writing tests solely to raise the
+percentage. Lint the API contract with
+`npx @redocly/cli lint docs/openapi.yaml`.
 
 ## Current scope
 
 The browser frontend supports GitHub/Google sign-in and guardian creation backed
-by the API and database. The roster screen and its tests are retained, but
-**My rosters** is disabled and marked **WIP**. Roster persistence still needs a
-`RosterService` implementation before enabling `features.rosters=true`.
+by the API and database. Signed-in users can open **My rosters** from the home
+navigation and return with **Back**. Roster persistence still needs a
+`RosterService` implementation before live roster requests can succeed.
