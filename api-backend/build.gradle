@@ -22,7 +22,7 @@ repositories {
 
 dependencies {
     // Spring's dependency BOM keeps the Spring module versions compatible with the Boot plugin.
-    implementation platform('org.springframework.boot:spring-boot-dependencies:4.1.2')
+    implementation platform('org.springframework.boot:spring-boot-dependencies:4.2.0')
     // Spring MVC provides the REST controller and JSON request/response support.
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-restclient'
