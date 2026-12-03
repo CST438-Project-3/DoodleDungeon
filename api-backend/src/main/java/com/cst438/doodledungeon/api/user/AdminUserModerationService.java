@@ -54,7 +54,7 @@ public class AdminUserModerationService {
         userService.deleteAccount(userId);
     }
 
-    private void requireAdmin(UUID requestingUserId) {
+    void requireAdmin(UUID requestingUserId) {
         boolean userExists = Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM app_users WHERE id = ?)",
                 Boolean.class,

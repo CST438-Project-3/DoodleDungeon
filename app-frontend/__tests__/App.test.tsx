@@ -40,12 +40,16 @@ describe('App', () => {
     process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = 'google-test';
     jest.mocked(loadSession).mockResolvedValue(null);
     jest.mocked(clearSession).mockClear();
-    jest.spyOn(global, 'fetch').mockImplementation(async url => ({
-      ok: true,
-      json: async () => String(url).endsWith('/guardians') || String(url).endsWith('/user/rosters') ? [] : ({
-        token: 'session-token', user: { id: 'user-id', display_name: 'Test Player' },
-      }),
-    } as Response));
+    jest.spyOn(global, 'fetch').mockImplementation(async url => {
+      const path = String(url);
+      if (path.endsWith('/admin/users/access')) return new Response(null, { status: 403 });
+      return {
+        ok: true,
+        json: async () => path.endsWith('/guardians') || path.endsWith('/user/rosters') ? [] : ({
+          token: 'session-token', user: { id: 'user-id', display_name: 'Test Player' },
+        }),
+      } as Response;
+    });
     mockGithubResponse = null;
     mockGoogleResponse = null;
     mockGithubPromptAsync.mockReset().mockResolvedValue(undefined);
@@ -71,9 +75,9 @@ describe('App', () => {
 
     expect(await screen.findByText('Welcome, Test Player!')).toBeOnTheScreen();
     expect(getButton('Create guardian')).toBeOnTheScreen();
-    await fireEvent.press(getButton('My rosters'));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Rosters' }));
     expect(await screen.findByText('My rosters')).toBeOnTheScreen();
-    await fireEvent.press(getButton('Back'));
+    await fireEvent.press(getButton('DoodleDungeon home'));
     expect(screen.getByText('Your guardians')).toBeOnTheScreen();
 
     await fireEvent.press(getButton('Log out'));

@@ -2,11 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import HomeScreen from '../src/HomeScreen';
 import { listGuardians } from '../src/guardians/guardianApi';
 import {
+    checkModerationAccess,
     deleteModerationGuardian,
     deleteModerationUser,
     listModerationGuardians,
     listModerationUsers,
 } from '../src/admin/adminApi';
+import { ApiError } from '../src/api';
 import { getMyProfile } from '../src/users/userApi';
 import type { AdminGuardian } from '../src/admin/adminApi';
 import type { UserProfile } from '../src/users/userApi';
@@ -30,6 +32,7 @@ jest.mock('react-native-svg', () => ({
 }));
 
 jest.mock('../src/admin/adminApi', () => ({
+    checkModerationAccess: jest.fn(),
     listModerationGuardians: jest.fn(),
     deleteModerationGuardian: jest.fn(),
     listModerationUsers: jest.fn(),
@@ -61,9 +64,20 @@ const profile: UserProfile = {
 beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(listGuardians).mockResolvedValue([]);
+    jest.mocked(checkModerationAccess).mockResolvedValue(undefined);
     jest.mocked(listModerationGuardians).mockResolvedValue([guardian]);
     jest.mocked(listModerationUsers).mockResolvedValue([]);
     jest.mocked(getMyProfile).mockResolvedValue(profile);
+});
+
+test('hides Admin for a signed-in user without moderation access', async () => {
+    jest.mocked(checkModerationAccess).mockRejectedValue(new ApiError('Forbidden', 403));
+    await render(<HomeScreen token="player-token" displayName="Player"
+        onLogout={jest.fn()} onSessionExpired={jest.fn()} />);
+
+    expect(checkModerationAccess).toHaveBeenCalledWith('player-token');
+    expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Stats' })).toBeOnTheScreen();
 });
 
 test('opens guardian moderation from the signed-in home screen', async () => {

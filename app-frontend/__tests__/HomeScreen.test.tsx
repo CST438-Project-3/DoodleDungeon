@@ -26,7 +26,7 @@ describe('HomeScreen roster navigation', () => {
       onLogout={jest.fn()} onSessionExpired={jest.fn()} />);
 
     await screen.findByText('Your dungeon starts here');
-    await fireEvent.press(screen.getByRole('button', { name: 'My rosters' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Rosters' }));
 
     expect(await screen.findByRole('header', { name: 'My rosters' })).toBeOnTheScreen();
     expect(await screen.findByText('You do not have any rosters yet.')).toBeOnTheScreen();
@@ -38,8 +38,8 @@ describe('HomeScreen roster navigation', () => {
       }),
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Guardians' }));
     expect(screen.getByText('Welcome, Roster Tester!')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'My rosters' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'Rosters' })).toBeEnabled();
   });
 });

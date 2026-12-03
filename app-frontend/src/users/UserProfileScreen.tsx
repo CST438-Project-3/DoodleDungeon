@@ -15,7 +15,8 @@ import { getMyProfile, type UserProfile } from './userApi';
 type Props = {
     token: string;
     guardians: SavedGuardian[];
-    onClose: () => void;
+    onClose?: () => void;
+    heading?: string;
     onSessionExpired: () => void;
 };
 
@@ -25,6 +26,7 @@ export default function UserProfileScreen({
                                               token,
                                               guardians,
                                               onClose,
+                                              heading = 'Your profile',
                                               onSessionExpired,
                                           }: Props) {
     const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -80,9 +82,9 @@ export default function UserProfileScreen({
         <ScrollView contentContainerStyle={styles.page}>
             <View style={styles.header}>
                 <Text accessibilityRole="header" style={styles.title}>
-                    Your profile
+                    {heading}
                 </Text>
-                <Button title="Back" onPress={onClose} />
+                {onClose && <Button title="Back" onPress={onClose} />}
             </View>
 
             {loading && (

@@ -483,6 +483,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /admin/users/access:
+    get:
+      operationId: checkModerationAccess
+      summary: Check whether the signed-in user has moderation access
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The signed-in user is an administrator.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The signed-in user is not an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /admin/users:
     get:
       operationId: listUsersForModeration

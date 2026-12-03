@@ -275,6 +275,20 @@ class AdminModerationIntegrationTest {
         return guardian.path("id").asText();
     }
 
+    @Test
+    void moderationAccessRequiresAnAdminSession() throws Exception {
+        mvc.perform(get("/api/admin/users/access"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/admin/users/access")
+                        .header("Authorization", bearer(newUserToken())))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/admin/users/access")
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isNoContent());
+    }
+
     private String newUserToken() {
         UUID userId = UUID.randomUUID();
         jdbc.update("INSERT INTO app_users (id) VALUES (?)", userId);

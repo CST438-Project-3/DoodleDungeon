@@ -10,7 +10,9 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from './api';
+import { checkModerationAccess } from './admin/adminApi';
 import AdminModerationScreen from './admin/AdminModerationScreen';
+import BattleScreen from './battle/BattleScreen';
 import CreateGuardianScreen from './guardians/CreateGuardianScreen';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
@@ -28,13 +30,16 @@ type Props = {
   onSessionExpired: () => void;
 };
 
+const TABS = ['Guardians', 'Rosters', 'Battle', 'Stats'] as const;
+type Tab = typeof TABS[number];
+
 export default function HomeScreen({ token, displayName, onLogout, onSessionExpired }: Props) {
   const [guardians, setGuardians] = useState<SavedGuardian[]>([]);
   const [creating, setCreating] = useState(false);
-  const [showRosters, setShowRosters] = useState(false);
+  const [tab, setTab] = useState<Tab>('Guardians');
   const [viewingProfile, setViewingProfile] = useState(false);
   const [viewingAdmin, setViewingAdmin] = useState(false);
-  const [viewingStats, setViewingStats] = useState(false);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
   const [welcomeName, setWelcomeName] = useState(displayName);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +61,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    let active = true;
+    checkModerationAccess(token).then(() => {
+      if (active) setAdminToken(token);
+    }).catch(() => {
+      if (active) setAdminToken(null);
+    });
+    return () => { active = false; };
+  }, [token]);
+
   async function create(guardian: Guardian) {
     try {
       const saved = await saveGuardian(token, guardian);
@@ -75,18 +90,6 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     return <CreateGuardianScreen onClose={() => setCreating(false)} onSave={create} />;
   }
 
-  if (showRosters) {
-    const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
-      id, name, guardianClass,
-    }));
-    return <RostersScreen
-      token={token}
-      guardians={rosterGuardians}
-      onClose={() => setShowRosters(false)}
-      onSessionExpired={onSessionExpired}
-    />;
-  }
-
   if (viewingProfile) {
     return (
         <UserSettingsScreen
@@ -99,7 +102,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
-  if (viewingAdmin) {
+  if (viewingAdmin && adminToken === token) {
     return (
         <AdminModerationScreen
             token={token}
@@ -109,23 +112,24 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
-  if (viewingStats) {
-    return (
-      <UserProfileScreen
-        token={token}
-        guardians={guardians}
-        onClose={() => setViewingStats(false)}
-        onSessionExpired={onSessionExpired}
-      />
-    );
-  }
+  const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
+    id, name, guardianClass,
+  }));
 
   return (
       <View style={styles.page}>
         <View style={styles.header}>
-          <View style={styles.brand}>
-            <Text style={styles.title} accessibilityRole="header">DoodleDungeon</Text>
-            <Text style={styles.subtitle}>Welcome, {welcomeName}!</Text>
+          <View style={styles.headerStart}>
+            {adminToken === token && (
+              <Pressable accessibilityRole="button" onPress={() => setViewingAdmin(true)} style={styles.adminButton}>
+                <Text style={styles.navLabel}>Admin</Text>
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="button" accessibilityLabel="DoodleDungeon home"
+              onPress={() => { setTab('Guardians'); void refresh(); }} style={styles.brand}>
+              <Text style={styles.title}>DoodleDungeon</Text>
+              <Text style={styles.subtitle}>Welcome, {welcomeName}!</Text>
+            </Pressable>
           </View>
           <View style={styles.headerActions}>
             <Text style={styles.count}>
@@ -144,93 +148,66 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
           </View>
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <Text style={styles.heading} accessibilityRole="header">Your guardians</Text>
-          {loading && <ActivityIndicator accessibilityLabel="Loading guardians" />}
-          {error && (
-              <View style={styles.message}>
-                <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-                <Button title="Retry" onPress={() => void refresh()} />
+        <View style={styles.tabContent}>
+          {tab === 'Guardians' && (
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+              <View style={styles.collectionHeader}>
+                <Text style={styles.heading} accessibilityRole="header">Your guardians</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Create guardian"
+                  onPress={() => setCreating(true)} style={styles.addButton}>
+                  <Text style={styles.addLabel}>+ New guardian</Text>
+                </Pressable>
               </View>
-          )}
-          {!loading && !error && guardians.length === 0 && (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>Your dungeon starts here</Text>
-                <Text style={styles.subtitle}>
-                  Tap + below to draw and save your first guardian.
-                </Text>
-              </View>
-          )}
-          <View style={styles.cards}>
-            {guardians.map(guardian => (
-                <View style={styles.card} key={guardian.id}>
-                  <View
-                      style={styles.art}
-                      accessibilityRole="image"
-                      accessibilityLabel={`Artwork for ${guardian.name}`}
-                  >
-                    {guardian.strokes.length ? (
-                        <GuardianArtwork strokes={guardian.strokes} />
-                    ) : (
-                        <Image source={{ uri: guardian.artUrl }} style={styles.art} />
-                    )}
+              {loading && <ActivityIndicator accessibilityLabel="Loading guardians" />}
+              {error && (
+                  <View style={styles.message}>
+                    <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+                    <Button title="Retry" onPress={() => void refresh()} />
                   </View>
-                  <Text style={styles.cardName}>{guardian.name || 'Unnamed guardian'}</Text>
-                  <Text style={styles.subtitle}>{guardian.guardianClass}</Text>
-                </View>
-            ))}
-          </View>
-        </ScrollView>
+              )}
+              {!loading && !error && guardians.length === 0 && (
+                  <View style={styles.empty}>
+                    <Text style={styles.emptyTitle}>Your dungeon starts here</Text>
+                    <Text style={styles.subtitle}>
+                      Choose New guardian to draw and save your first guardian.
+                    </Text>
+                  </View>
+              )}
+              <View style={styles.cards}>
+                {guardians.map(guardian => (
+                    <View style={styles.card} key={guardian.id}>
+                      <View
+                          style={styles.art}
+                          accessibilityRole="image"
+                          accessibilityLabel={`Artwork for ${guardian.name}`}
+                      >
+                        {guardian.strokes.length ? (
+                            <GuardianArtwork strokes={guardian.strokes} />
+                        ) : (
+                            <Image source={{ uri: guardian.artUrl }} style={styles.art} />
+                        )}
+                      </View>
+                      <Text style={styles.cardName}>{guardian.name || 'Unnamed guardian'}</Text>
+                      <Text style={styles.subtitle}>{guardian.guardianClass}</Text>
+                    </View>
+                ))}
+              </View>
+            </ScrollView>
+          )}
+          {tab === 'Rosters' && <RostersScreen token={token} guardians={rosterGuardians}
+            onSessionExpired={onSessionExpired} />}
+          {tab === 'Battle' && <BattleScreen token={token} guardians={guardians} />}
+          {tab === 'Stats' && <UserProfileScreen token={token} guardians={guardians} heading="Your stats"
+            onSessionExpired={onSessionExpired} />}
+        </View>
 
-        <View style={styles.navigation}>
-          <View style={styles.navSlot}>
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Refresh home"
-                onPress={() => void refresh()}
-                style={styles.navButton}
-            >
-              <Text style={styles.navLabel}>Home</Text>
+        <View style={styles.navigation} accessibilityRole="tablist" accessibilityLabel="Main navigation">
+          {TABS.map(item => (
+            <Pressable key={item} accessibilityRole="tab" aria-selected={tab === item}
+              onPress={() => setTab(item)} style={[styles.navButton, tab === item && styles.activeTab]}>
+              <Text style={[styles.navLabel, tab === item && styles.activeLabel]}>{item}</Text>
             </Pressable>
-          </View>
-          <View style={styles.navSlot}>
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create guardian"
-                onPress={() => setCreating(true)}
-                style={styles.addButton}
-            >
-              <Text style={styles.plus}>+</Text>
-            </Pressable>
-          </View>
-          <View style={styles.navSlot}>
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="My rosters"
-                onPress={() => setShowRosters(true)}
-                style={styles.navButton}
-            >
-              <Text style={styles.navLabel}>My rosters</Text>
-            </Pressable>
-          </View>
-          <View style={styles.navSlot}>
-            <Pressable
-                accessibilityRole="button"
-                onPress={() => setViewingAdmin(true)}
-                style={styles.navButton}
-            >
-              <Text style={styles.navLabel}>Admin</Text>
-            </Pressable>
-          </View>
-          <View style={styles.navSlot}>
-            <Pressable
-                accessibilityRole="button"
-                onPress={() => setViewingStats(true)}
-                style={styles.navButton}
-            >
-              <Text style={styles.navLabel}>Stats</Text>
-            </Pressable>
-          </View>
+          ))}
         </View>
       </View>
   );
@@ -239,15 +216,20 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#f4f1eb' },
   header: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   title: { fontSize: 26, fontWeight: '800', color: '#263a35' },
   subtitle: { fontSize: 15, color: '#52615a', lineHeight: 22 },
-  brand: { flex: 1, marginRight: 16 },
+  headerStart: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  brand: { minHeight: 44, justifyContent: 'center' },
+  adminButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center',
+    backgroundColor: '#e5ebe5', borderRadius: 8 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileButton: {
     minHeight: 44,
@@ -267,7 +249,9 @@ const styles = StyleSheet.create({
   },
   count: { color: '#263a35', fontWeight: '600' },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingBottom: 20, gap: 16 },
+  tabContent: { flex: 1 },
+  collectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  content: { width: '100%', maxWidth: 950, alignSelf: 'center', padding: 24, gap: 16 },
   heading: { fontSize: 20, fontWeight: '700', color: '#263a35' },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   card: { width: 180, backgroundColor: '#ffffff', padding: 12, borderRadius: 12, gap: 6 },
@@ -278,23 +262,30 @@ const styles = StyleSheet.create({
   message: { gap: 8, alignItems: 'flex-start' },
   error: { color: '#b3261e' },
   navigation: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#d8dfd9',
+    backgroundColor: '#fff',
+    padding: 6,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#d8dfd9',
+    borderRadius: 18,
+    gap: 4,
   },
-  navSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  navButton: { minWidth: 72, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  navLabel: { color: '#263a35', fontSize: 16, fontWeight: '600' },
+  navButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  activeTab: { backgroundColor: '#315d4e' },
+  navLabel: { color: '#263a35', fontSize: 14, fontWeight: '700' },
+  activeLabel: { color: '#fff' },
   addButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 8,
     backgroundColor: '#315d4e',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  plus: { color: '#ffffff', fontSize: 34, lineHeight: 40 },
+  addLabel: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });

@@ -19,6 +19,12 @@ public class AdminUserModerationController {
         this.service = service;
     }
 
+    @GetMapping("/access")
+    public ResponseEntity<Void> checkAccess(Principal principal) {
+        service.requireAdmin(UUID.fromString(principal.getName()));
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public List<UserProfile> listUsers(Principal principal) {
         UUID requestingUserId = UUID.fromString(principal.getName());
