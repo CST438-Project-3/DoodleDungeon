@@ -31,6 +31,7 @@ async function openAsSignedInUser(page: Page) {
     contentType: 'application/json',
     body: '[]',
   }));
+  await page.route('**/api/admin/users/access', route => route.fulfill({ status: 403 }));
   await page.route('**/api/user/rosters', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -47,19 +48,19 @@ test.describe('roster navigation', () => {
 
     await expect(page.getByRole('heading', { name: 'DoodleDungeon' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Login with GitHub' })).toBeVisible();
-    await expect(page.getByText('My rosters')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Rosters' })).toHaveCount(0);
   });
 
   test('opens the roster screen from authenticated navigation and returns home', async ({ page }) => {
     await openAsSignedInUser(page);
 
-    await page.getByRole('button', { name: 'My rosters' }).click();
+    await page.getByRole('tab', { name: 'Rosters' }).click();
     await expect(page.getByRole('heading', { name: 'My rosters' })).toBeVisible();
     await expect(page.getByText('You do not have any rosters yet.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'DoodleDungeon home' }).click();
     await expect(page.getByText('Welcome, Roster Tester!')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'My rosters' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Rosters' })).toBeVisible();
   });
 
   test('removes authenticated navigation after logout', async ({ page }) => {
@@ -67,6 +68,6 @@ test.describe('roster navigation', () => {
     await page.getByRole('button', { name: 'Log out' }).click();
 
     await expect(page.getByRole('button', { name: 'Login with GitHub' })).toBeVisible();
-    await expect(page.getByText('My rosters')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Rosters' })).toHaveCount(0);
   });
 });
