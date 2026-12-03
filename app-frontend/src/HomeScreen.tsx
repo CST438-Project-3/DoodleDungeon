@@ -16,6 +16,7 @@ import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
 import type { Guardian } from './guardians/guardian';
 import RostersScreen from './rosters/RostersScreen';
+import type { RosterGuardian } from './rosters/roster';
 import UserSettingsScreen from './users/UserSettingsScreen';
 import type { UserProfile } from './users/userApi';
 import UserProfileScreen from './users/UserProfileScreen';
@@ -30,7 +31,7 @@ type Props = {
 export default function HomeScreen({ token, displayName, onLogout, onSessionExpired }: Props) {
   const [guardians, setGuardians] = useState<SavedGuardian[]>([]);
   const [creating, setCreating] = useState(false);
-  const [viewingRosters, setViewingRosters] = useState(false);
+  const [showRosters, setShowRosters] = useState(false);
   const [viewingProfile, setViewingProfile] = useState(false);
   const [viewingAdmin, setViewingAdmin] = useState(false);
   const [viewingStats, setViewingStats] = useState(false);
@@ -74,16 +75,18 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     return <CreateGuardianScreen onClose={() => setCreating(false)} onSave={create} />;
   }
 
-  if (viewingRosters) {
-    return (
-      <RostersScreen
-          token={token}
-          onClose={() => setViewingRosters(false)}
-          onSessionExpired={onSessionExpired}
-        />
-    );
+  if (showRosters) {
+    const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
+      id, name, guardianClass,
+    }));
+    return <RostersScreen
+      token={token}
+      guardians={rosterGuardians}
+      onClose={() => setShowRosters(false)}
+      onSessionExpired={onSessionExpired}
+    />;
   }
-    
+
   if (viewingProfile) {
     return (
         <UserSettingsScreen
@@ -106,16 +109,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
-    if (viewingStats) {
-        return (
-            <UserProfileScreen
-                token={token}
-                guardians={guardians}
-                onClose={() => setViewingStats(false)}
-                onSessionExpired={onSessionExpired}
-            />
-        );
-    }
+  if (viewingStats) {
+    return (
+      <UserProfileScreen
+        token={token}
+        guardians={guardians}
+        onClose={() => setViewingStats(false)}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+  }
 
   return (
       <View style={styles.page}>
@@ -202,10 +205,10 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
           </View>
           <View style={styles.navSlot}>
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="My rosters"
-              onPress={() => setViewingRosters(true)}
-              style={styles.navButton}
+                accessibilityRole="button"
+                accessibilityLabel="My rosters"
+                onPress={() => setShowRosters(true)}
+                style={styles.navButton}
             >
               <Text style={styles.navLabel}>My rosters</Text>
             </Pressable>
@@ -283,9 +286,6 @@ const styles = StyleSheet.create({
     borderTopColor: '#d8dfd9',
   },
   navSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  disabledButton: { backgroundColor: '#eef0ed', borderRadius: 8, paddingHorizontal: 8 },
-  disabledLabel: { color: '#7c877f', fontSize: 14, fontWeight: '600' },
-  wipLabel: { color: '#7c877f', fontSize: 10, fontWeight: '700' },
   navButton: { minWidth: 72, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   navLabel: { color: '#263a35', fontSize: 16, fontWeight: '600' },
   addButton: {

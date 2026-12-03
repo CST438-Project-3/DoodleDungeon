@@ -1,7 +1,15 @@
-// The contract leaves guardian fields open until the shared guardian model is agreed on.
-// Record<string, unknown> means an object with string keys whose values must be checked
-// before use. Unlike any, unknown does not let us blindly call methods on a field.
-export type RosterMember = Record<string, unknown>;
+export interface RosterMember {
+  id: string;
+  name: string | null;
+  guardianClass: string;
+  artUrl: string;
+}
+
+export interface RosterGuardian {
+  id: string;
+  name: string;
+  guardianClass: string;
+}
 
 export interface Roster {
   rosterId: string;
@@ -36,16 +44,30 @@ function isUuid(value: unknown): value is string {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+function isRosterMember(value: unknown): value is RosterMember {
+  return isObject(value) && isUuid(value.id)
+    && (typeof value.name === 'string' || value.name === null)
+    && typeof value.guardianClass === 'string'
+    && typeof value.artUrl === 'string';
+}
+
 function readRoster(value: unknown): Roster {
   // A TypeScript interface cannot validate a server response. Check the actual JSON here
   // before the screen reads members.length or renders a card. every(isObject) checks each
   // member while allowing an empty list, as the current API contract does.
   if (!isObject(value) || !isUuid(value.rosterId)
     || !isUuid(value.userId) || !Array.isArray(value.members)
-    || !value.members.every(isObject)) {
+    || !value.members.every(isRosterMember)) {
     throw new Error('The server returned an invalid roster. Please try again.');
   }
   return { rosterId: value.rosterId, userId: value.userId, members: value.members };
+}
+
+function validateMembers(guardianIds: string[]): void {
+  if (!Array.isArray(guardianIds) || guardianIds.length > 3
+    || !guardianIds.every(isUuid) || new Set(guardianIds).size !== guardianIds.length) {
+    throw new RosterRequestError(400, 'Choose up to three different guardians.');
+  }
 }
 
 // A separate client lets the screen be tested without Google sign-in or a running server.
@@ -64,7 +86,7 @@ export function createRosterClient(
     return `/${encodeURIComponent(id)}`;
   };
 
-  async function request(token: string, method: string, path = '', members?: RosterMember[]) {
+  async function request(token: string, method: string, path = '', members?: string[]) {
     // An async function returns a Promise. await pauses this function until the request
     // finishes while allowing the UI to stay responsive. Throwing rejects that Promise,
     // which the screen catches to show an error and re-enable its buttons.
@@ -72,10 +94,8 @@ export function createRosterClient(
     if (!token.trim()) {
       throw new RosterRequestError(401, 'Sign in to manage your rosters.');
     }
-    // TypeScript types disappear at runtime. Check the shape before sending editable data.
-    if (['POST', 'PUT', 'PATCH'].includes(method)
-      && (!Array.isArray(members) || !members.every(isObject))) {
-      throw new RosterRequestError(400, 'Roster members must be a list of guardian objects.');
+    if (members !== undefined) {
+      validateMembers(members);
     }
     let response: Response;
     try {
@@ -124,16 +144,16 @@ export function createRosterClient(
       if (!Array.isArray(result)) throw new Error('The server returned an invalid roster list.');
       return result.map(readRoster);
     },
-    async create(token: string, members: RosterMember[]): Promise<Roster> {
-      return readRoster(await request(token, 'POST', '', members));
+    async create(token: string, guardianIds: string[]): Promise<Roster> {
+      return readRoster(await request(token, 'POST', '', guardianIds));
     },
-    async replace(token: string, rosterId: string, members: RosterMember[]): Promise<Roster> {
+    async replace(token: string, rosterId: string, guardianIds: string[]): Promise<Roster> {
       // PUT addresses a specific roster. The caller supplies the complete desired list.
-      return readRoster(await request(token, 'PUT', itemPath(rosterId), members));
+      return readRoster(await request(token, 'PUT', itemPath(rosterId), guardianIds));
     },
-    async updateMembers(token: string, rosterId: string, members: RosterMember[]): Promise<Roster> {
+    async updateMembers(token: string, rosterId: string, guardianIds: string[]): Promise<Roster> {
       // This contract's PATCH also takes the complete member list, not an incremental diff.
-      return readRoster(await request(token, 'PATCH', itemPath(rosterId), members));
+      return readRoster(await request(token, 'PATCH', itemPath(rosterId), guardianIds));
     },
     async remove(token: string, rosterId: string): Promise<void> {
       await request(token, 'DELETE', itemPath(rosterId));

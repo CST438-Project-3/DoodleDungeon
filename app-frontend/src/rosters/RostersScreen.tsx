@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Roster, RosterClient, RosterRequestError, rosterClient } from './roster';
+import { Roster, RosterClient, RosterGuardian, RosterRequestError, rosterClient } from './roster';
 
 interface Props {
-  // App.tsx passes the token returned by sign-in. Null means there is no session yet.
   token: string | null;
-  // The parent decides which screen to show after Back; this component does not own navigation.
+  guardians?: RosterGuardian[];
   onClose: () => void;
   // Keep expired-session behavior consistent with the other authenticated screens.
   onSessionExpired?: () => void;
@@ -13,46 +12,40 @@ interface Props {
   client?: RosterClient;
 }
 
-export default function RostersScreen({ token, onClose, onSessionExpired, client = rosterClient }: Props) {
+export default function RostersScreen({
+  token, guardians = [], onClose, onSessionExpired, client = rosterClient,
+}: Props) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text accessibilityRole="header" style={styles.heading}>My rosters</Text>
       <Button title="Back" onPress={onClose} />
-      {token?.trim() ? (
-        // Optional chaining (?.) skips trim when token is null. This controls which UI to show;
-        // it does not validate the token's signature or replace authorization on the server.
-        // React treats a changed key as a new component and discards the old component's state.
-        // This prevents a different session from briefly showing the previous user's rosters.
-        <SignedInRosters key={token} token={token} client={client}
+      {token?.trim()
+        ? <SignedInRosters key={token} token={token} guardians={guardians} client={client}
           onSessionExpired={onSessionExpired} />
-      ) : (
-        <Text style={styles.message}>Sign in to view and manage your rosters.</Text>
-      )}
+        : <Text style={styles.message}>Sign in to view and manage your rosters.</Text>}
     </ScrollView>
   );
 }
 
-function SignedInRosters({ token, client, onSessionExpired }: {
+function SignedInRosters({ token, guardians, client, onSessionExpired }: {
   token: string;
+  guardians: RosterGuardian[];
   client: RosterClient;
   onSessionExpired?: () => void;
 }) {
   // useState keeps values between renders. Calling the setter tells React to redraw the screen.
   // Roster[] describes an array of the response type defined in roster.ts.
   const [rosters, setRosters] = useState<Roster[]>([]);
-  // Loading is for GET requests; saving is for changes. Both disable buttons to avoid overlap.
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  // Store IDs rather than array positions, since refreshes or deletions can reorder the list.
-  // selectedId controls the expanded member list; deleteId controls the confirmation prompt.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [newRosterGuardianIds, setNewRosterGuardianIds] = useState<string[]>([]);
+  const [editingGuardianIds, setEditingGuardianIds] = useState<string[]>([]);
   const busy = loading || saving;
 
-  // Effects run after rendering. This fetches on opening the screen and whenever a dependency
-  // below changes. Incrementing reload is how the Refresh button requests another fetch.
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -62,7 +55,6 @@ function SignedInRosters({ token, client, onSessionExpired }: {
         if (active) {
           setRosters(result);
           setDeleteId(null);
-          // Keep the open roster only if it still exists in the latest server response.
           setSelectedId(previous => result.some(roster => roster.rosterId === previous) ? previous : null);
         }
       })
@@ -70,26 +62,40 @@ function SignedInRosters({ token, client, onSessionExpired }: {
         if (active) handleFailure(failure, setError, onSessionExpired);
       })
       .finally(() => { if (active) setLoading(false); });
-    // React runs this cleanup before the next effect or when the screen closes. It does not
-    // cancel the HTTP request; it stops an old response from replacing the current screen state.
     return () => { active = false; };
   }, [client, token, reload]);
+
+  function toggleGuardian(ids: string[], guardianId: string): string[] {
+    return ids.includes(guardianId)
+      ? ids.filter(id => id !== guardianId)
+      : ids.length < 3 ? [...ids, guardianId] : ids;
+  }
 
   async function createRoster() {
     setSaving(true);
     setError(null);
     try {
-      // Empty rosters are allowed by the contract. Guardian selection can later supply members here.
-      // TODO: Open a member picker and pass its selected guardian objects in place of [].
-      const created = await client.create(token, []);
-      // Use the server's response because it contains the assigned roster ID and owner ID.
-      // The updater receives the latest list; spreading it creates a new array instead of mutating it.
+      const created = await client.create(token, newRosterGuardianIds);
       setRosters(previous => [...previous, created]);
+      setNewRosterGuardianIds([]);
       setSelectedId(created.rosterId);
+      setEditingGuardianIds(created.members.map(member => member.id));
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveRosterMembers(id: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await client.updateMembers(token, id, editingGuardianIds);
+      setRosters(previous => previous.map(roster => roster.rosterId === id ? updated : roster));
     } catch (failure) {
       handleFailure(failure, setError, onSessionExpired);
     } finally {
-      // finally runs on success and failure, so buttons become usable again either way.
       setSaving(false);
     }
   }
@@ -98,8 +104,6 @@ function SignedInRosters({ token, client, onSessionExpired }: {
     setSaving(true);
     setError(null);
     try {
-      // Wait for confirmation from the server before removing the card. A failed delete leaves
-      // the roster visible and shows an error, so the user can retry instead of losing their place.
       await client.remove(token, id);
       setRosters(previous => previous.filter(roster => roster.rosterId !== id));
       setSelectedId(previous => previous === id ? null : previous);
@@ -111,23 +115,31 @@ function SignedInRosters({ token, client, onSessionExpired }: {
     }
   }
 
+  function guardianPicker(ids: string[], update: (ids: string[]) => void, location: string) {
+    return guardians.map(guardian => (
+      <Button
+        key={guardian.id}
+        title={`${ids.includes(guardian.id) ? 'Remove' : 'Add'} ${guardian.name || 'Unnamed guardian'} `
+          + `${ids.includes(guardian.id) ? 'from' : 'to'} ${location}`}
+        disabled={busy || (!ids.includes(guardian.id) && ids.length >= 3)}
+        onPress={() => update(toggleGuardian(ids, guardian.id))}
+      />
+    ));
+  }
+
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.subheading}>Roster options</Text>
       <View style={styles.actions}>
         <Button title="Refresh rosters" disabled={busy} onPress={() => setReload(previous => previous + 1)} />
-        {/* onPress expects an event handler. void discards the returned Promise; createRoster
-            handles its own errors and updates the screen when the request finishes. */}
-        <Button title="Create empty roster" disabled={busy} onPress={() => { void createRoster(); }} />
+        <Button title="Create roster" disabled={busy} onPress={() => { void createRoster(); }} />
       </View>
+      <Text style={styles.subheading}>Choose guardians for a new roster ({newRosterGuardianIds.length}/3)</Text>
+      {guardianPicker(newRosterGuardianIds, setNewRosterGuardianIds, 'the new roster')}
       {loading && <ActivityIndicator accessibilityLabel="Loading rosters" />}
       {saving && <Text>Saving changes…</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {/* && conditionally renders the message. Show "no rosters" only after a successful load;
-          an unavailable server must not look like an empty account. */}
       {!loading && !error && rosters.length === 0 && <Text>You do not have any rosters yet.</Text>}
-      {/* map turns each API response into a card. The UUID is React's stable key; the number
-          in "Roster 1" is only a display label because the contract has no roster name field. */}
       {rosters.map((roster, index) => (
         <View key={roster.rosterId} style={styles.card}>
           <Text accessibilityRole="header" style={styles.subheading}>Roster {index + 1}</Text>
@@ -135,35 +147,37 @@ function SignedInRosters({ token, client, onSessionExpired }: {
           <Text>{roster.members.length} guardians</Text>
           <View style={styles.actions}>
             <Button
-              title={selectedId === roster.rosterId ? 'Hide members' : 'View members'}
+              title={selectedId === roster.rosterId ? 'Hide guardians' : 'Manage guardians'}
               disabled={busy}
-              onPress={() => setSelectedId(previous => previous === roster.rosterId ? null : roster.rosterId)}
+              onPress={() => {
+                if (selectedId === roster.rosterId) {
+                  setSelectedId(null);
+                } else {
+                  setSelectedId(roster.rosterId);
+                  setEditingGuardianIds(roster.members.map(member => member.id));
+                }
+              }}
             />
             <Button title="Delete roster" disabled={busy} onPress={() => setDeleteId(roster.rosterId)} />
           </View>
           {selectedId === roster.rosterId && (
             <View style={styles.section}>
-              {/* TODO: Add guardian selection here. roster.ts exposes updateMembers (PATCH)
-                  and replace (PUT); both take the complete desired member list. After saving,
-                  replace the matching roster in state with the server's returned roster. */}
-              {roster.members.length === 0 && <Text>This roster has no guardians yet.</Text>}
+              <Text>Selected guardians: {editingGuardianIds.length}/3</Text>
+              {guardianPicker(editingGuardianIds, setEditingGuardianIds, 'the roster')}
+              <Button
+                title="Save guardian changes"
+                disabled={busy}
+                onPress={() => { void saveRosterMembers(roster.rosterId); }}
+              />
               {roster.members.map((member, memberIndex) => (
-                // Guardian fields are unknown until the shared contract defines them. Check the
-                // name's type before rendering it; otherwise display its position in the roster.
-                // Switch to a stable guardian ID as the key when the contract guarantees one.
-                // Keep user-supplied names inside Text: React renders them as text on web.
-                // Do not turn these strings into HTML or evaluate them as code.
-                <Text key={memberIndex}>
-                  {memberIndex + 1}. {typeof member.name === 'string' && member.name.trim()
-                    ? member.name : `Guardian ${memberIndex + 1}`}
+                <Text key={member.id}>
+                  {memberIndex + 1}. {member.name || `Guardian ${memberIndex + 1}`} ({member.guardianClass})
                 </Text>
               ))}
             </View>
           )}
           {deleteId === roster.rosterId && (
             <View style={styles.section}>
-              {/* Setting deleteId opens this prompt. Only Confirm deletion sends the request;
-                  Cancel clears the prompt without changing anything on the server. */}
               <Text>Delete this roster? This cannot be undone.</Text>
               <View style={styles.actions}>
                 <Button title="Confirm deletion" disabled={busy} onPress={() => { void deleteRoster(roster.rosterId); }} />
@@ -178,7 +192,6 @@ function SignedInRosters({ token, client, onSessionExpired }: {
 }
 
 function errorMessage(failure: unknown): string {
-  // JavaScript can throw any value. Narrow unknown to Error before reading its message.
   return failure instanceof Error ? failure.message : 'Unable to load or save rosters. Please try again.';
 }
 
@@ -195,7 +208,6 @@ function handleFailure(
 }
 
 const styles = StyleSheet.create({
-  // Keep cards readable on a wide browser window while allowing a narrow phone layout.
   page: { padding: 24, gap: 16, width: '100%', maxWidth: 800, alignSelf: 'center' },
   heading: { fontSize: 28, fontWeight: 'bold' },
   subheading: { fontSize: 20, fontWeight: '600' },

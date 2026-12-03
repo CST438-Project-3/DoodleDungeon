@@ -1,15 +1,20 @@
-import { createRosterClient, RosterMember } from '../roster';
+import { createRosterClient } from '../roster';
 
 const rosterId = '550e8400-e29b-41d4-a716-446655440000';
-const roster = { rosterId, userId: 'c56a4180-65aa-42ec-a945-5fd21dec0538', members: [{ name: 'Oak' }] };
+const userId = 'c56a4180-65aa-42ec-a945-5fd21dec0538';
+const guardianId = '11111111-1111-4111-8111-111111111111';
+const roster = {
+  rosterId, userId,
+  members: [{ id: guardianId, name: 'Oak', guardianClass: 'Mage', artUrl: 'data:image/svg+xml;base64,abc' }],
+};
 const client = createRosterClient('http://localhost:8080/api/');
 
 describe('roster requests', () => {
   // Expectations come from docs/openapi.yaml: bearer authentication, UUID paths,
-  // member-only request bodies, returned roster objects, and a bodyless 204 delete.
+  // guardian ID request bodies, returned roster objects, and a bodyless 204 delete.
   afterEach(() => jest.restoreAllMocks());
 
-  it('lists rosters with the session token and preserves generic guardian fields', async () => {
+  it('lists rosters with the session token and returns saved guardian details', async () => {
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true, status: 200, json: async () => [roster],
     } as Response);
@@ -28,11 +33,11 @@ describe('roster requests', () => {
       ok: true, status: 200, json: async () => roster,
     } as Response);
     const result = operation === 'create'
-      ? await client.create('test-session', roster.members)
-      : await client[operation]('test-session', roster.rosterId, roster.members);
+      ? await client.create('test-session', [guardianId])
+      : await client[operation]('test-session', roster.rosterId, [guardianId]);
     expect(result).toEqual(roster);
     expect(fetchMock).toHaveBeenCalledWith(`http://localhost:8080/api/user/rosters${path}`,
-      expect.objectContaining({ method, body: JSON.stringify({ members: roster.members }),
+      expect.objectContaining({ method, body: JSON.stringify({ members: [guardianId] }),
         headers: expect.objectContaining({ Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }),
       }));
   });
@@ -65,24 +70,20 @@ describe('roster requests', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('serializes hostile-looking member text as JSON data without adding request fields', async () => {
-    // This proves quotes cannot escape a JSON field during transport. It does NOT prove
-    // SQL-injection resistance: that needs real repository tests with bound SQL parameters.
-    const members = [{ name: "'); DROP TABLE rosters; --", note: '\"},\"userId\":\"other-user' }];
-    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true, status: 201, json: async () => ({ ...roster, members }),
-    } as Response);
-    await client.create('test-session', members);
-    const body = fetchMock.mock.calls[0][1]?.body as string;
-    expect(JSON.parse(body)).toEqual({ members });
-    expect(JSON.parse(body)).not.toHaveProperty('userId');
+  it.each([null, 'not an array', [null], ['guardian'], [[]]].map(members => [members]))
+  ('rejects malformed guardian selections without a request: %j', async members => {
+    const fetchMock = jest.spyOn(global, 'fetch');
+    await expect(client.create('test-session', members as string[])).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([null, 'not an array', [null], ['guardian'], [[]]].map(members => [members]))
-  ('rejects malformed member payloads without a request: %j', async members => {
+  it.each([
+    ['malformed ID', ['not-a-uuid']],
+    ['more than three guardians', [guardianId, rosterId, userId, '22222222-2222-4222-8222-222222222222']],
+    ['duplicate guardian IDs', [guardianId, guardianId]],
+  ])('rejects %s before making a request', async (_label, members) => {
     const fetchMock = jest.spyOn(global, 'fetch');
-    await expect(client.create('test-session', members as unknown as RosterMember[]))
-      .rejects.toMatchObject({ status: 400 });
+    await expect(client.create('test-session', members)).rejects.toMatchObject({ status: 400 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

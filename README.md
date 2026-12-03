@@ -58,6 +58,7 @@ Then from `api-backend/`:
 On macOS/Linux, run `./gradlew bootRun` instead.
 The shared Supabase demo uses `SPRING_FLYWAY_ENABLED=false` because it still has
 the older dungeon schema; the `art_strokes` guardian column has been added separately.
+Set `FEATURES_ROSTERS=false` when using a database without the roster migrations.
 Fresh local databases use Flyway migrations. Without Supabase settings,
 `docker compose up -d dev-db api` starts a local API and PostgreSQL database.
 A host-run API connects to that local database at `localhost:5433`; the API
@@ -73,7 +74,9 @@ and select **Create guardian**. Color, Undo, and Clear art work like the card
 editor in CardBattle. The completed card shows the name, artwork, and class.
 **Create another guardian** starts an empty draft. Guardians are saved to your
 account in the database and remain available after returning home or refreshing.
-The bottom bar has **Home**, **+**, and a disabled **My rosters (WIP)** button;
+The bottom bar has **Home**, **+**, and **My rosters**. Select up to three
+guardians to create a saved roster, then use **Manage guardians** to update its
+selection. Roster changes are stored with your account and remain after a refresh.
 **Log out** is in the top-right corner.
 
 Edit TypeScript/TSX files in IntelliJ or VS Code. Use the editor's terminal at
@@ -83,8 +86,10 @@ files are:
 - `src/guardians/CreateGuardianScreen.tsx`: the form and completed card.
 - `src/guardians/GuardianDrawing.tsx`: mouse/touch drawing and artwork rendering.
 - `src/guardians/guardian.ts`: guardian data and validation.
-- `src/HomeScreen.tsx`: saved guardians and home navigation.
+- `src/HomeScreen.tsx`: saved guardians and home/roster navigation.
 - `src/guardians/guardianApi.ts`: guardian API requests.
+- `src/rosters/RostersScreen.tsx`: saved-roster list, guardian selection, and delete confirmation.
+- `src/rosters/roster.ts`: authenticated roster API client and response validation.
 - `App.tsx`: sign-in and session handling.
 
 Run `npm.cmd test -- --runInBand` and `npm.cmd run typecheck` before committing.
@@ -216,7 +221,6 @@ percentage. Lint the API contract with
 
 ## Current scope
 
-The browser frontend supports GitHub/Google sign-in and guardian creation backed
-by the API and database. Signed-in users can open **My rosters** from the home
-navigation and return with **Back**. Roster persistence still needs a
-`RosterService` implementation before live roster requests can succeed.
+The browser frontend supports GitHub/Google sign-in, guardian creation, and
+saved rosters backed by PostgreSQL. The roster API only returns rosters owned by
+the signed-in user and only accepts guardians owned by that same user.

@@ -42,9 +42,8 @@ describe('App', () => {
     jest.mocked(clearSession).mockClear();
     jest.spyOn(global, 'fetch').mockImplementation(async url => ({
       ok: true,
-      json: async () => String(url).endsWith('/guardians') ? [] : ({
-        token: 'session-token',
-        user: { id: 'user-id', display_name: 'Test Player' },
+      json: async () => String(url).endsWith('/guardians') || String(url).endsWith('/user/rosters') ? [] : ({
+        token: 'session-token', user: { id: 'user-id', display_name: 'Test Player' },
       }),
     } as Response));
     mockGithubResponse = null;
@@ -72,6 +71,10 @@ describe('App', () => {
 
     expect(await screen.findByText('Welcome, Test Player!')).toBeOnTheScreen();
     expect(getButton('Create guardian')).toBeOnTheScreen();
+    await fireEvent.press(getButton('My rosters'));
+    expect(await screen.findByText('My rosters')).toBeOnTheScreen();
+    await fireEvent.press(getButton('Back'));
+    expect(screen.getByText('Your guardians')).toBeOnTheScreen();
 
     await fireEvent.press(getButton('Log out'));
     await view.rerender(<App />);
