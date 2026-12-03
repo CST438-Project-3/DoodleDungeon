@@ -1,0 +1,259 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Button,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
+import { ApiError } from '../api';
+import {
+    deleteMyAccount,
+    getMyProfile,
+    updateMyProfile,
+    type UserProfile,
+} from './userApi';
+
+type Props = {
+    token: string;
+    onClose: () => void;
+    onSessionExpired: () => void;
+    onAccountDeleted: () => void;
+    onProfileUpdated: (profile: UserProfile) => void;
+};
+
+export default function UserSettingsScreen({
+                                              token,
+                                              onClose,
+                                              onSessionExpired,
+                                              onAccountDeleted,
+                                              onProfileUpdated,
+                                          }: Props) {
+    const [profile, setProfile] = useState<UserProfile | null>(null);
+    const [displayName, setDisplayName] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+
+    const loadProfile = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        setNotice(null);
+
+        try {
+            const currentProfile = await getMyProfile(token);
+            setProfile(currentProfile);
+            setDisplayName(currentProfile.displayName ?? '');
+        } catch (problem) {
+            if (problem instanceof ApiError && problem.status === 401) {
+                onSessionExpired();
+            } else if (problem instanceof ApiError && problem.status === 404) {
+                setError('Your profile could not be found.');
+            } else {
+                setError('Unable to load your profile. Check that the API is running, then retry.');
+            }
+        } finally {
+            setLoading(false);
+        }
+    }, [token, onSessionExpired]);
+
+    useEffect(() => {
+        void loadProfile();
+    }, [loadProfile]);
+
+    async function saveProfile() {
+        const trimmedName = displayName.trim();
+
+        if (!trimmedName) {
+            setError('Display name cannot be blank.');
+            return;
+        }
+
+        setSaving(true);
+        setError(null);
+        setNotice(null);
+
+        try {
+            const updatedProfile = await updateMyProfile(token, trimmedName);
+            setProfile(updatedProfile);
+            setDisplayName(updatedProfile.displayName ?? '');
+            onProfileUpdated(updatedProfile);
+            setNotice('Profile saved.');
+        } catch (problem) {
+            if (problem instanceof ApiError && problem.status === 401) {
+                onSessionExpired();
+            } else if (problem instanceof ApiError && problem.status === 404) {
+                setError('Your profile could not be found.');
+            } else {
+                setError(problem instanceof Error ? problem.message : 'Unable to save your profile.');
+            }
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function confirmAccountDeletion() {
+        setDeleting(true);
+        setError(null);
+
+        try {
+            await deleteMyAccount(token);
+            onAccountDeleted();
+        } catch (problem) {
+            if (problem instanceof ApiError && problem.status === 401) {
+                onSessionExpired();
+            } else if (problem instanceof ApiError && problem.status === 404) {
+                setError('Your profile could not be found.');
+            } else {
+                setError(problem instanceof Error ? problem.message : 'Unable to delete your account.');
+            }
+        } finally {
+            setDeleting(false);
+            setConfirmingDelete(false);
+        }
+    }
+
+    return (
+        <ScrollView contentContainerStyle={styles.page}>
+        <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>Your profile</Text>
+    <Button title="Back" onPress={onClose} />
+    </View>
+
+    {loading && <ActivityIndicator accessibilityLabel="Loading profile" />}
+
+    {!loading && profile && (
+        <View style={styles.content}>
+            {profile.avatarUrl ? (
+                    <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
+    ) : null}
+
+        <Text style={styles.label}>Email</Text>
+            <Text style={styles.value}>{profile.email || 'No email available'}</Text>
+
+        <Text style={styles.label}>Display name</Text>
+    <TextInput
+        accessibilityLabel="Display name"
+        value={displayName}
+        onChangeText={setDisplayName}
+        maxLength={100}
+        autoCapitalize="words"
+        style={styles.input}
+        />
+
+        <Button
+        title={saving ? 'Saving...' : 'Save profile'}
+        disabled={saving || deleting}
+        onPress={() => void saveProfile()}
+        />
+
+        {confirmingDelete ? (
+            <View style={styles.deleteConfirmation}>
+            <Text style={styles.deleteWarning}>
+                Delete your account and related data? This cannot be undone.
+        </Text>
+        <Button
+            title={deleting ? 'Deleting...' : 'Confirm account deletion'}
+            disabled={deleting || saving}
+            onPress={() => void confirmAccountDeletion()}
+            color="#b3261e"
+            />
+            <Button
+                title="Cancel"
+            disabled={deleting}
+            onPress={() => setConfirmingDelete(false)}
+            />
+            </View>
+        ) : (
+            <View style={styles.deleteButton}>
+            <Button
+                title="Delete account"
+            disabled={saving || deleting}
+            onPress={() => setConfirmingDelete(true)}
+            color="#b3261e"
+                />
+                </View>
+        )}
+        </View>
+    )}
+
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+            {!loading && error && (
+            <Button title="Retry" onPress={() => void loadProfile()} />
+        )}
+            </ScrollView>
+        );
+        }
+
+        const styles = StyleSheet.create({
+            page: {
+                flexGrow: 1,
+                padding: 24,
+                gap: 16,
+                backgroundColor: '#f4f1eb',
+            },
+            header: {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+            },
+            title: {
+                fontSize: 26,
+                fontWeight: '800',
+                color: '#263a35',
+            },
+            content: {
+                gap: 12,
+                maxWidth: 520,
+                width: '100%',
+            },
+            avatar: {
+                width: 80,
+                height: 80,
+                borderRadius: 40,
+            },
+            label: {
+                color: '#52615a',
+                fontWeight: '700',
+            },
+            value: {
+                color: '#263a35',
+            },
+            input: {
+                minHeight: 48,
+                borderWidth: 1,
+                borderColor: '#bac5bc',
+                borderRadius: 8,
+                backgroundColor: '#ffffff',
+                paddingHorizontal: 12,
+                color: '#263a35',
+            },
+            deleteButton: {
+                marginTop: 24,
+            },
+            deleteConfirmation: {
+                gap: 8,
+                marginTop: 16,
+                padding: 16,
+                backgroundColor: '#ffffff',
+                borderRadius: 8,
+            },
+            deleteWarning: {
+                color: '#7d1a14',
+                lineHeight: 22,
+            },
+            error: {
+                color: '#b3261e',
+            },
+            notice: {
+                color: '#276749',
+            },
+        });
