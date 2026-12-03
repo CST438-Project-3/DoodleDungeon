@@ -16,6 +16,10 @@ export type AdminUser = {
     avatarUrl: string | null;
 };
 
+export function checkModerationAccess(token: string) {
+    return apiRequest<void>('/admin/users/access', token);
+}
+
 export function listModerationGuardians(token: string) {
     return apiRequest<AdminGuardian[]>('/admin/guardians', token);
 }
