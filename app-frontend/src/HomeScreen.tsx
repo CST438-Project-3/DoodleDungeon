@@ -94,14 +94,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
-  if (viewingStats) {
-    return (
-        <UserProfileScreen
-            guardians={guardians}
-            onClose={() => setViewingStats(false)}
-        />
-    );
-  }
+    if (viewingStats) {
+        return (
+            <UserProfileScreen
+                token={token}
+                guardians={guardians}
+                onClose={() => setViewingStats(false)}
+                onSessionExpired={onSessionExpired}
+            />
+        );
+    }
 
   return (
       <View style={styles.page}>
