@@ -41,14 +41,25 @@ import tools.jackson.databind.ObjectMapper;
 })
 @AutoConfigureMockMvc
 @Testcontainers
-@Import(AdminGuardianIntegrationTest.ProviderConfiguration.class)
-class AdminGuardianIntegrationTest {
+@Import(AdminModerationIntegrationTest.ProviderConfiguration.class)
+class AdminModerationIntegrationTest {
     private static final UUID ADMIN_ID =
             UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private static final String DRAWING = """
-            {"name":"Moss Knight","guardianClass":"Mage",
-             "strokes":[{"color":"#1976d2","points":[{"x":20,"y":30},{"x":40,"y":50}]}]}
+            {
+              "name": "Moss Knight",
+              "guardianClass": "Mage",
+              "strokes": [
+                {
+                  "color": "#1976d2",
+                  "points": [
+                    {"x": 20, "y": 30},
+                    {"x": 40, "y": 50}
+                  ]
+                }
+              ]
+            }
             """;
 
     @Container
@@ -144,12 +155,106 @@ class AdminGuardianIntegrationTest {
     }
 
     @Test
+    void adminCanListUserAccounts() throws Exception {
+        UUID userId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO app_users (id, email, display_name, avatar_url)
+                VALUES (?, ?, ?, ?)
+                """,
+                userId,
+                "player@example.com",
+                "Dungeon Player",
+                "https://example.com/avatar.png");
+
+        String response = mvc.perform(get("/api/admin/users")
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertTrue(response.contains(userId.toString()));
+        assertTrue(response.contains("player@example.com"));
+        assertTrue(response.contains("Dungeon Player"));
+    }
+
+    @Test
+    void adminCanDeleteAUserAndTheirGuardians() throws Exception {
+        UUID userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", userId);
+        String userToken = tokens.issue(userId.toString());
+        String guardianId = createGuardian(userToken);
+
+        mvc.perform(delete("/api/admin/users/" + userId)
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isNoContent());
+
+        Integer remainingUsers = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM app_users WHERE id = ?",
+                Integer.class,
+                userId);
+        Integer remainingGuardians = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM guardians WHERE id = ?",
+                Integer.class,
+                UUID.fromString(guardianId));
+
+        assertTrue(remainingUsers != null && remainingUsers == 0);
+        assertTrue(remainingGuardians != null && remainingGuardians == 0);
+    }
+
+    @Test
+    void adminCannotDeleteAUserThatDoesNotExist() throws Exception {
+        mvc.perform(delete("/api/admin/users/" + UUID.randomUUID())
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonAdminCannotListOrDeleteUsers() throws Exception {
+        UUID nonAdminId = UUID.randomUUID();
+        UUID targetUserId = UUID.randomUUID();
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", nonAdminId);
+        jdbc.update("INSERT INTO app_users (id) VALUES (?)", targetUserId);
+        String nonAdminToken = tokens.issue(nonAdminId.toString());
+
+        mvc.perform(get("/api/admin/users")
+                        .header("Authorization", bearer(nonAdminToken)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(delete("/api/admin/users/" + targetUserId)
+                        .header("Authorization", bearer(nonAdminToken)))
+                .andExpect(status().isForbidden());
+
+        Integer remaining = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM app_users WHERE id = ?",
+                Integer.class,
+                targetUserId);
+
+        assertTrue(remaining != null && remaining == 1);
+    }
+
+    @Test
     void adminRoutesRequireAuthentication() throws Exception {
         mvc.perform(get("/api/admin/guardians"))
                 .andExpect(status().isUnauthorized());
 
         mvc.perform(delete("/api/admin/guardians/" + UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/admin/users"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(delete("/api/admin/users/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminUserDeleteRejectsAnInvalidUserId() throws Exception {
+        mvc.perform(delete("/api/admin/users/not-a-uuid")
+                        .header("Authorization", bearer(adminToken())))
+                .andExpect(status().isBadRequest());
     }
 
     private String createGuardian(String userToken) throws Exception {

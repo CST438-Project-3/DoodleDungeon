@@ -17,7 +17,7 @@ tags:
   - name: Rosters
     description: Manage the signed-in user's rosters.
   - name: Admin
-    description: Moderate guardians across user accounts.
+    description: Moderate guardians and user accounts across the app.
 
 paths:
   /guardians:
@@ -72,6 +72,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
   /guardians/{id}:
     get:
       operationId: getGuardian
@@ -482,6 +483,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /admin/users:
+    get:
+      operationId: listUsersForModeration
+      summary: List user accounts for moderation
+      description: Returns user accounts for an administrator to review.
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User accounts available for moderation.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The signed-in user is not an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/users/{id}:
+    delete:
+      operationId: deleteUserForModeration
+      summary: Delete a user account during moderation
+      description: Deletes a user account and its associated data. Requires an administrator account.
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The user account and its associated data were deleted.
+        '400':
+          description: The user ID is not a UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The signed-in user is not an administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User account not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   responses:
     Unauthorized:
@@ -490,6 +558,7 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -510,6 +579,7 @@ components:
           type: number
           minimum: 0
           maximum: 300
+
     DrawingStroke:
       type: object
       required: [color, points]
@@ -523,6 +593,7 @@ components:
           maxItems: 20000
           items:
             $ref: '#/components/schemas/DrawingPoint'
+
     CreateGuardian:
       type: object
       required: [name, guardianClass, strokes]
@@ -542,6 +613,7 @@ components:
           description: At most 20,000 points across all strokes.
           items:
             $ref: '#/components/schemas/DrawingStroke'
+
     Guardian:
       type: object
       required: [id, name, guardianClass, strokes, artUrl, createdAt]
@@ -567,6 +639,7 @@ components:
         createdAt:
           type: string
           format: date-time
+
     AdminGuardian:
       type: object
       required: [id, ownerUserId, guardianClass, artUrl, createdAt]
@@ -590,6 +663,7 @@ components:
         createdAt:
           type: string
           format: date-time
+
     GitHubLoginRequest:
       type: object
       required: [code, redirectUri, clientId]
@@ -606,6 +680,7 @@ components:
           description: Must match a configured web client ID.
         codeVerifier:
           type: string
+
     GoogleLoginRequest:
       allOf:
         - $ref: '#/components/schemas/GitHubLoginRequest'
@@ -615,6 +690,7 @@ components:
             codeVerifier:
               type: string
               minLength: 1
+
     AuthResponse:
       type: object
       required: [token, user]
@@ -676,7 +752,7 @@ components:
       properties:
         members:
           type: array
-          description: UUIDs of guardians owned by the signed-in user to include in the roster.
+          description: Guardians to include in this roster. UUIDs must belong to the signed-in user.
           maxItems: 3
           uniqueItems: true
           items:
