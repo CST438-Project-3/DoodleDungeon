@@ -3,7 +3,6 @@ package com.cst438.doodledungeon.api.roster;
 import java.net.URI;
 import java.security.Principal;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -91,13 +90,12 @@ public class RosterController {
         }
     }
 
-    // Map<String, Object> keeps guardian fields open for now; only require an array of non-null objects.
-    private List<Map<String, Object>> members(RosterRequest request) {
+    private List<UUID> members(RosterRequest request) {
         if (request == null || request.members() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The members list is required");
         }
         if (request.members().stream().anyMatch(Objects::isNull)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Roster members must be objects");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Roster member IDs are required");
         }
         return request.members();
     }

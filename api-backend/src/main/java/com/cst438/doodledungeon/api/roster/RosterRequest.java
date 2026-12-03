@@ -1,9 +1,7 @@
 package com.cst438.doodledungeon.api.roster;
 
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
-/** Request body for create, replace, and update routes. */
-public record RosterRequest(List<Map<String, Object>> members) {
-    // TODO: Replace the generic maps with the agreed guardian request type once that model is defined.
-}
+/** Request body contains guardian IDs; ownership is derived from the authenticated user. */
+public record RosterRequest(List<UUID> members) {}

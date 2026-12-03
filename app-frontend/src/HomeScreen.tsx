@@ -5,12 +5,15 @@ import CreateGuardianScreen from './guardians/CreateGuardianScreen';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
 import type { Guardian } from './guardians/guardian';
+import RostersScreen from './rosters/RostersScreen';
+import type { RosterGuardian } from './rosters/roster';
 
 type Props = { token: string; displayName: string; onLogout: () => void; onSessionExpired: () => void };
 
 export default function HomeScreen({ token, displayName, onLogout, onSessionExpired }: Props) {
   const [guardians, setGuardians] = useState<SavedGuardian[]>([]);
   const [creating, setCreating] = useState(false);
+  const [showRosters, setShowRosters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +44,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   }
 
   if (creating) return <CreateGuardianScreen onClose={() => setCreating(false)} onSave={create} />;
+  if (showRosters) {
+    const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
+      id, name, guardianClass,
+    }));
+    return <RostersScreen
+      token={token}
+      guardians={rosterGuardians}
+      onClose={() => setShowRosters(false)}
+    />;
+  }
 
   return (
     <View style={styles.page}>
@@ -87,10 +100,9 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
           </Pressable>
         </View>
         <View style={styles.navSlot}>
-          <Pressable accessibilityRole="button" accessibilityLabel="My rosters (work in progress)"
-            accessibilityState={{ disabled: true }} disabled style={[styles.navButton, styles.disabledButton]}>
-            <Text style={styles.disabledLabel}>My rosters</Text>
-            <Text style={styles.wipLabel}>WIP</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="My rosters"
+            onPress={() => setShowRosters(true)} style={styles.navButton}>
+            <Text style={styles.navLabel}>My rosters</Text>
           </Pressable>
         </View>
       </View>
@@ -120,9 +132,6 @@ const styles = StyleSheet.create({
   error: { color: '#b3261e' },
   navigation: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#d8dfd9' },
   navSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  disabledButton: { backgroundColor: '#eef0ed', borderRadius: 8, paddingHorizontal: 12 },
-  disabledLabel: { color: '#7c877f', fontSize: 16, fontWeight: '600' },
-  wipLabel: { color: '#7c877f', fontSize: 11, fontWeight: '700' },
   navButton: { minWidth: 100, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   navLabel: { color: '#263a35', fontSize: 16, fontWeight: '600' },
   addButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#315d4e', alignItems: 'center', justifyContent: 'center' },

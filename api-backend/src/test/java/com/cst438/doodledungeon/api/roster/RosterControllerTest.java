@@ -15,7 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.security.Principal;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -35,7 +34,7 @@ class RosterControllerTest {
 
     private static final UUID USER_ID = UUID.fromString("c56a4180-65aa-42ec-a945-5fd21dec0538");
     private static final UUID ROSTER_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
-    private static final List<Map<String, Object>> MEMBERS = List.of(Map.of("arbitrary", "guardian data"));
+    private static final UUID GUARDIAN_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,7 +51,7 @@ class RosterControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].rosterId").value(ROSTER_ID.toString()))
                 .andExpect(jsonPath("$[0].userId").value(USER_ID.toString()))
-                .andExpect(jsonPath("$[0].members[0].arbitrary").value("guardian data"));
+                .andExpect(jsonPath("$[0].members[0].id").value(GUARDIAN_ID.toString()));
 
         verify(rosterService).findByOwner(USER_ID);
     }
@@ -101,7 +100,7 @@ class RosterControllerTest {
         mockMvc.perform(post("/api/user/rosters")
                         .principal(principal(USER_ID))
                         .contentType("application/json")
-                        .content("{\"members\":[{\"arbitrary\":\"guardian data\"}]}"))
+                        .content("{\"members\":[\"" + GUARDIAN_ID + "\"]}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/user/rosters/" + ROSTER_ID))
                 .andExpect(jsonPath("$.rosterId").value(ROSTER_ID.toString()))
@@ -116,7 +115,7 @@ class RosterControllerTest {
         mockMvc.perform(put("/api/user/rosters/{rosterId}", ROSTER_ID)
                         .principal(principal(USER_ID))
                         .contentType("application/json")
-                        .content("{\"members\":[{\"arbitrary\":\"guardian data\"}]}"))
+                        .content("{\"members\":[\"" + GUARDIAN_ID + "\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rosterId").value(ROSTER_ID.toString()));
     }
@@ -129,9 +128,9 @@ class RosterControllerTest {
         mockMvc.perform(patch("/api/user/rosters/{rosterId}", ROSTER_ID)
                         .principal(principal(USER_ID))
                         .contentType("application/json")
-                        .content("{\"members\":[{\"arbitrary\":\"guardian data\"}]}"))
+                        .content("{\"members\":[\"" + GUARDIAN_ID + "\"]}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[0].arbitrary").value("guardian data"));
+                .andExpect(jsonPath("$.members[0].id").value(GUARDIAN_ID.toString()));
     }
 
     @Test
@@ -221,7 +220,8 @@ class RosterControllerTest {
     }
 
     private static Roster roster() {
-        return new Roster(ROSTER_ID, USER_ID, MEMBERS);
+        return new Roster(ROSTER_ID, USER_ID,
+                List.of(new RosterMember(GUARDIAN_ID, "Oak", "Mage", "https://example.test/oak.png")));
     }
 
     private static Principal principal(UUID userId) {

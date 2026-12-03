@@ -98,34 +98,46 @@ class RosterSchemaMigrationTest {
     void rosterMembersAreLimitedToThreeDistinctSlots() throws Exception {
         UUID ownerId = UUID.randomUUID();
         UUID rosterId = UUID.randomUUID();
+        UUID foreignRosterId = UUID.randomUUID();
+        UUID foreignOwnerId = UUID.randomUUID();
         UUID guardianOne = UUID.randomUUID();
         UUID guardianTwo = UUID.randomUUID();
         UUID guardianThree = UUID.randomUUID();
+        UUID foreignGuardian = UUID.randomUUID();
 
         flyway().load().migrate();
         insert("INSERT INTO app_users (id, email) VALUES (?, ?)", ownerId, "owner@example.test");
+        insert("INSERT INTO app_users (id, email) VALUES (?, ?)", foreignOwnerId, "foreign@example.test");
         insert("INSERT INTO guardians (id, owner_user_id, class_name, art_url) VALUES (?, ?, ?, ?)",
                 guardianOne, ownerId, "Warrior", "https://example.test/one.png");
         insert("INSERT INTO guardians (id, owner_user_id, class_name, art_url) VALUES (?, ?, ?, ?)",
                 guardianTwo, ownerId, "Mage", "https://example.test/two.png");
         insert("INSERT INTO guardians (id, owner_user_id, class_name, art_url) VALUES (?, ?, ?, ?)",
                 guardianThree, ownerId, "Ranger", "https://example.test/three.png");
+        insert("INSERT INTO guardians (id, owner_user_id, class_name, art_url) VALUES (?, ?, ?, ?)",
+                foreignGuardian, foreignOwnerId, "Brawler", "https://example.test/foreign.png");
         insert("INSERT INTO rosters (id, owner_user_id, roster_type) VALUES (?, ?, ?)",
-                rosterId, ownerId, "defense");
-        insert("INSERT INTO roster_members (roster_id, slot_number, guardian_id) VALUES (?, ?, ?)",
-                rosterId, 1, guardianOne);
-        insert("INSERT INTO roster_members (roster_id, slot_number, guardian_id) VALUES (?, ?, ?)",
-                rosterId, 2, guardianTwo);
-        insert("INSERT INTO roster_members (roster_id, slot_number, guardian_id) VALUES (?, ?, ?)",
-                rosterId, 3, guardianThree);
+                rosterId, ownerId, "saved");
+        insert("INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                rosterId, ownerId, 1, guardianOne);
+        insert("INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                rosterId, ownerId, 2, guardianTwo);
+        insert("INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                rosterId, ownerId, 3, guardianThree);
 
         assertThrows(SQLException.class, () -> insert(
-                "INSERT INTO roster_members (roster_id, slot_number, guardian_id) VALUES (?, ?, ?)",
-                rosterId, 4, guardianOne));
+                "INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                rosterId, ownerId, 4, guardianOne));
         assertThrows(SQLException.class, () -> insert(
-                "INSERT INTO roster_members (roster_id, slot_number, guardian_id) VALUES (?, ?, ?)",
-                rosterId, 1, guardianThree));
+                "INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                rosterId, ownerId, 1, guardianThree));
         assertEquals(3, count("SELECT count(*) FROM roster_members WHERE roster_id = ?", rosterId));
+
+        insert("INSERT INTO rosters (id, owner_user_id, roster_type) VALUES (?, ?, ?)",
+                foreignRosterId, ownerId, "saved");
+        assertThrows(SQLException.class, () -> insert(
+                "INSERT INTO roster_members (roster_id, owner_user_id, slot_number, guardian_id) VALUES (?, ?, ?, ?)",
+                foreignRosterId, ownerId, 1, foreignGuardian));
     }
 
     private FluentConfiguration flyway() {
