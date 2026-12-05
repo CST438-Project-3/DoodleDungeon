@@ -78,6 +78,16 @@ class GuardianIntegrationTest {
     }
 
     @Test
+    void corsPreflightAllowsRenderFrontendOriginByDefault() throws Exception {
+        mvc.perform(options("/api/auth/google")
+                        .header("Origin", "https://doodledungeon-1.onrender.com")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://doodledungeon-1.onrender.com"));
+    }
+
+    @Test
     void githubLoginCreatesPersistentUserAndGuardianThatCanBeFetchedAfterLoginAgain() throws Exception {
         JsonNode auth = githubLogin("12345");
         String token = auth.path("token").asText();
