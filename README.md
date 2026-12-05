@@ -167,6 +167,25 @@ Restart Expo after changing `.env` and the backend after changing its settings.
 Never put provider secrets in the frontend; `EXPO_PUBLIC_*` values are included
 in the application bundle.
 
+### Render web deployment
+
+For the deployed frontend at `https://doodledungeon-1.onrender.com/` and API at
+`https://doodledungeon.onrender.com`, configure the frontend build environment
+with `EXPO_PUBLIC_API_BASE_URL=https://doodledungeon.onrender.com/api` and set
+both web redirect URI variables to `https://doodledungeon-1.onrender.com/`.
+Register that exact URL, including its trailing slash, as the callback in both
+OAuth provider consoles.
+
+On the Render API service, set `APP_CORS_ORIGINS` to
+`https://doodledungeon-1.onrender.com` (no trailing slash). Include
+`http://localhost:8081` as a comma-separated origin too if local web development
+uses the same API. Set `OAUTH_ALLOWED_REDIRECT_URIS` to
+`https://doodledungeon-1.onrender.com/`, optionally comma-separated with
+`http://localhost:8081`. The OAuth client IDs must match the frontend web IDs;
+keep provider client secrets only in the API service environment. Redeploy the
+frontend after changing its build variables and restart/redeploy the API after
+changing its environment.
+
 ## Android
 
 Set `JAVA_HOME` to JDK 17 and `ANDROID_HOME` to the Android SDK location. Install
