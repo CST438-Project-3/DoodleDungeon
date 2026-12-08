@@ -19,6 +19,8 @@ import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/gua
 import type { Guardian } from './guardians/guardian';
 import RostersScreen from './rosters/RostersScreen';
 import type { RosterGuardian } from './rosters/roster';
+import ShopScreen from './shop/ShopScreen';
+import type { ShopState } from './shop/shopApi';
 import UserSettingsScreen from './users/UserSettingsScreen';
 import type { UserProfile } from './users/userApi';
 import UserProfileScreen from './users/UserProfileScreen';
@@ -30,7 +32,7 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-const TABS = ['Guardians', 'Rosters', 'Battle', 'Stats'] as const;
+const TABS = ['Guardians', 'Rosters', 'Battle', 'Shop', 'Stats'] as const;
 type Tab = typeof TABS[number];
 
 export default function HomeScreen({ token, displayName, onLogout, onSessionExpired }: Props) {
@@ -41,6 +43,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   const [viewingAdmin, setViewingAdmin] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [welcomeName, setWelcomeName] = useState(displayName);
+  const [shopState, setShopState] = useState<ShopState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +118,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
     id, name, guardianClass,
   }));
+  const equippedFrameColor = shopState?.items.find(item => item.equipped)?.frameColor;
 
   return (
       <View style={styles.page}>
@@ -175,7 +179,9 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
               )}
               <View style={styles.cards}>
                 {guardians.map(guardian => (
-                    <View style={styles.card} key={guardian.id}>
+                    <View style={[styles.card, equippedFrameColor
+                      && { borderColor: equippedFrameColor, borderWidth: 3 }]}
+                      key={guardian.id}>
                       <View
                           style={styles.art}
                           accessibilityRole="image"
@@ -196,7 +202,11 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
           )}
           {tab === 'Rosters' && <RostersScreen token={token} guardians={rosterGuardians}
             onSessionExpired={onSessionExpired} />}
-          {tab === 'Battle' && <BattleScreen token={token} guardians={guardians} />}
+          {tab === 'Battle' && <BattleScreen token={token} guardians={guardians}
+            onSessionExpired={onSessionExpired}
+            portraitFrameColor={equippedFrameColor} />}
+          {tab === 'Shop' && <ShopScreen token={token} onSessionExpired={onSessionExpired}
+            onStateChange={setShopState} />}
           {tab === 'Stats' && <UserProfileScreen token={token} guardians={guardians} heading="Your stats"
             onSessionExpired={onSessionExpired} />}
         </View>
@@ -254,7 +264,7 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: 950, alignSelf: 'center', padding: 24, gap: 16 },
   heading: { fontSize: 20, fontWeight: '700', color: '#263a35' },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  card: { width: 180, backgroundColor: '#ffffff', padding: 12, borderRadius: 12, gap: 6 },
+  card: { width: 180, backgroundColor: '#ffffff', padding: 12, borderRadius: 12, gap: 6, borderWidth: 0 },
   art: { width: '100%', aspectRatio: 1, backgroundColor: '#ffffff' },
   cardName: { fontSize: 17, fontWeight: '700', color: '#263a35' },
   empty: { paddingVertical: 24, gap: 8 },

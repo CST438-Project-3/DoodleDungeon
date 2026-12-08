@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import { ApiError } from '../api';
 import { GuardianArtwork } from '../guardians/GuardianDrawing';
 import type { SavedGuardian } from '../guardians/guardianApi';
 import { rosterClient, type Roster } from '../rosters/roster';
+import { claimBattleWin } from '../shop/shopApi';
 import { DAMAGE_VARIATION, GUARD_CHANCE, isBattleClass, MOVES, simulateBattle,
   type BattleGuardian, type BattleTurn, type Fighter } from './battle';
 
@@ -18,7 +21,12 @@ const PRACTICE_TEAM: BattleGuardian[] = [
   { id: 'practice-3', name: 'Thistle', guardianClass: 'Ranger' },
 ];
 
-type Props = { token: string; guardians: SavedGuardian[] };
+type Props = {
+  token: string;
+  guardians: SavedGuardian[];
+  onSessionExpired: () => void;
+  portraitFrameColor?: string;
+};
 type Lineup = { id: string; name: string; guardians: BattleGuardian[] };
 const SAMPLE_LINEUP: Lineup = { id: 'sample', name: 'Sample team', guardians: SAMPLE_TEAM };
 const AIM_MS = 800;
@@ -36,7 +44,7 @@ function savedLineups(rosters: Roster[]): Lineup[] {
   });
 }
 
-export default function BattleScreen({ token, guardians }: Props) {
+export default function BattleScreen({ token, guardians, onSessionExpired, portraitFrameColor }: Props) {
   const [lineups, setLineups] = useState<Lineup[]>([]);
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [selectedId, setSelectedId] = useState(SAMPLE_LINEUP.id);
@@ -45,6 +53,10 @@ export default function BattleScreen({ token, guardians }: Props) {
   const [playing, setPlaying] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [battleId, setBattleId] = useState<string | null>(null);
+  const [rewardStatus, setRewardStatus] = useState<'idle' | 'pending' | 'granted' | 'failed'>('idle');
+  const [rewardError, setRewardError] = useState<string | null>(null);
+  const activeBattleId = useRef<string | null>(null);
   const selected = lineups.find(lineup => lineup.id === selectedId) ?? SAMPLE_LINEUP;
   const turns = battle?.turns ?? [];
   const endFrame = turns.length * 2;
@@ -85,11 +97,44 @@ export default function BattleScreen({ token, guardians }: Props) {
     return () => clearTimeout(timer);
   }, [aiming, battle, endFrame, finished, frame, playing]);
 
+  const awardWin = useCallback(async () => {
+    if (!battleId || rewardStatus === 'pending' || rewardStatus === 'granted') return;
+    const claimId = battleId;
+    setRewardStatus('pending');
+    setRewardError(null);
+    try {
+      const reward = await claimBattleWin(token, claimId);
+      if (activeBattleId.current !== claimId) return;
+      setRewardStatus('granted');
+      setRewardError(reward.coinsAwarded > 0
+        ? `You earned ${reward.coinsAwarded} coins! Balance: ${reward.coinBalance}.`
+        : `This win was already claimed. Balance: ${reward.coinBalance}.`);
+    } catch (problem) {
+      if (activeBattleId.current !== claimId) return;
+      if (problem instanceof ApiError && problem.status === 401) onSessionExpired();
+      setRewardStatus('failed');
+      setRewardError(problem instanceof ApiError
+        ? problem.message
+        : 'Unable to save your battle reward. Retry to claim it.');
+    }
+  }, [battleId, onSessionExpired, rewardStatus, token]);
+
+  useEffect(() => {
+    if (finished && battle?.winner === 'attackers' && rewardStatus === 'idle') {
+      void awardWin();
+    }
+  }, [awardWin, battle?.winner, finished, rewardStatus]);
+
   function startBattle() {
+    const nextBattleId = Crypto.randomUUID();
     setBattle(simulateBattle(selected.guardians, PRACTICE_TEAM));
     setFrame(0);
     setPlaying(true);
     setShowLog(false);
+    activeBattleId.current = nextBattleId;
+    setBattleId(nextBattleId);
+    setRewardStatus('idle');
+    setRewardError(null);
   }
 
   const result = battle?.winner === 'attackers' ? 'Winner!' : battle?.winner === 'defenders' ? 'Loser!' : 'Draw!';
@@ -128,7 +173,7 @@ export default function BattleScreen({ token, guardians }: Props) {
           activeId={displayedTurn?.team === 'attackers' ? displayedTurn.actorId : undefined}
           targetIds={displayedTurn?.targetTeam === 'attackers' ? displayedTurn.targetIds : undefined}
           hits={impactTurn?.targetTeam === 'attackers' ? impactTurn.hits : undefined}
-          frame={frame} reduceMotion={reduceMotion} />
+          frame={frame} reduceMotion={reduceMotion} portraitFrameColor={portraitFrameColor} />
         <TeamPanel label="Practice defenders" guardians={teams?.defenders ?? PRACTICE_TEAM}
           activeId={displayedTurn?.team === 'defenders' ? displayedTurn.actorId : undefined}
           targetIds={displayedTurn?.targetTeam === 'defenders' ? displayedTurn.targetIds : undefined}
@@ -172,6 +217,14 @@ export default function BattleScreen({ token, guardians }: Props) {
         {showLog && turns.slice(0, completed).map((turn, index) => (
           <Text key={index} style={styles.logEntry}>{index + 1}. {turn.text}</Text>
         ))}
+        {finished && battle?.winner === 'attackers' && (
+          <View>
+            {rewardStatus === 'pending' && <Text accessibilityRole="status" style={styles.rewardText}>Saving your 10-coin reward…</Text>}
+            {rewardError && <Text accessibilityRole={rewardStatus === 'failed' ? 'alert' : 'status'}
+              style={rewardStatus === 'failed' ? styles.rewardError : styles.rewardText}>{rewardError}</Text>}
+            {rewardStatus === 'failed' && <Control label="Retry coin reward" onPress={() => void awardWin()} />}
+          </View>
+        )}
       </View>
 
       {!battle && (
@@ -199,12 +252,14 @@ function Control({ label, onPress, primary = false }: { label: string; onPress: 
   );
 }
 
-function TeamPanel({ label, guardians, artwork, activeId, targetIds, hits, frame, reduceMotion, defender = false }: {
+function TeamPanel({ label, guardians, artwork, activeId, targetIds, hits, frame, reduceMotion,
+  portraitFrameColor, defender = false }: {
   label: string; guardians: Array<BattleGuardian | Fighter>; activeId?: string; defender?: boolean;
   targetIds?: string[];
   hits?: BattleTurn['hits'];
   frame: number;
   reduceMotion: boolean;
+  portraitFrameColor?: string;
   artwork?: Map<string, SavedGuardian>;
 }) {
   return (
@@ -224,7 +279,8 @@ function TeamPanel({ label, guardians, artwork, activeId, targetIds, hits, frame
         return (
           <View key={guardian.id} style={[styles.fighter, targetIds?.includes(guardian.id) && styles.target,
             activeId === guardian.id && styles.active]}>
-            <BattlePortrait name={guardian.name} defender={defender} damage={damage} frame={frame} reduceMotion={reduceMotion}>
+            <BattlePortrait name={guardian.name} defender={defender} damage={damage} frame={frame}
+              reduceMotion={reduceMotion} frameColor={!defender ? portraitFrameColor : undefined}>
               {defender ? <Text style={styles.botIcon}>🤖</Text>
                 : strokes.length > 0 ? <GuardianArtwork strokes={strokes} />
                   : artUrl ? <Image source={{ uri: artUrl }} style={styles.portrait} />
@@ -249,8 +305,9 @@ function TeamPanel({ label, guardians, artwork, activeId, targetIds, hits, frame
   );
 }
 
-function BattlePortrait({ children, name, defender, damage, frame, reduceMotion }: {
-  children: ReactNode; name: string; defender: boolean; damage: number | null; frame: number; reduceMotion: boolean;
+function BattlePortrait({ children, name, defender, damage, frame, reduceMotion, frameColor }: {
+  children: ReactNode; name: string; defender: boolean; damage: number | null; frame: number;
+  reduceMotion: boolean; frameColor?: string;
 }) {
   const progress = useRef(new Animated.Value(1)).current;
 
@@ -269,7 +326,7 @@ function BattlePortrait({ children, name, defender, damage, frame, reduceMotion 
   const rise = progress.interpolate({ inputRange: [0, 1], outputRange: [0, -24] });
   const opacity = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] });
   return (
-    <View style={styles.portraitFrame}>
+    <View style={[styles.portraitFrame, frameColor && { borderWidth: 3, borderColor: frameColor, borderRadius: 11 }]}>
       <Animated.View style={[styles.art, defender && styles.botArt,
         !reduceMotion && damage !== null && damage > 0 && { transform: [{ translateX: shake }] }]}
         accessibilityRole="image" accessibilityLabel={defender ? `Bot icon for ${name}` : `Artwork for ${name}`}>
@@ -334,4 +391,6 @@ const styles = StyleSheet.create({
   rules: { gap: 5 },
   moveGroup: { marginBottom: 8, gap: 2 },
   shieldLabel: { color: '#315d4e', fontWeight: '700' },
+  rewardText: { color: '#315d4e', fontWeight: '700', marginTop: 8 },
+  rewardError: { color: '#b3261e', fontWeight: '700', marginTop: 8 },
 });
