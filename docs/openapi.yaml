@@ -16,6 +16,8 @@ tags:
     description: Create and view the signed-in user's guardians.
   - name: Rosters
     description: Manage the signed-in user's rosters.
+  - name: Shop
+    description: Earn coins in battles and manage guardian cosmetics.
   - name: Admin
     description: Moderate guardians and user accounts across the app.
 
@@ -416,6 +418,103 @@ paths:
         '404':
           description: The user's profile was not found.
 
+  /shop:
+    get:
+      operationId: getShop
+      tags: [Shop]
+      summary: Get the signed-in user's coin balance and shop inventory
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The current balance, catalog, and ownership/equipped state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /shop/rewards:
+    post:
+      operationId: claimBattleWinReward
+      tags: [Shop]
+      summary: Claim the fixed coin reward for a winning battle
+      description: Grants 10 coins at most once for each battle ID. Current practice battles are simulated by the client.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BattleRewardRequest'
+      responses:
+        '200':
+          description: The resulting balance and coins awarded by this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BattleReward'
+        '400':
+          description: The battle ID is missing or invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /shop/items/{itemId}/purchase:
+    post:
+      operationId: purchaseShopItem
+      tags: [Shop]
+      summary: Purchase a shop item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [moss-frame, ember-frame, arcane-frame]
+      responses:
+        '200':
+          description: The updated balance and inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The item does not exist.
+        '409':
+          description: The item is already owned or the balance is insufficient.
+
+  /shop/items/{itemId}/equip:
+    post:
+      operationId: equipShopItem
+      tags: [Shop]
+      summary: Equip an owned guardian frame
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [moss-frame, ember-frame, arcane-frame]
+      responses:
+        '200':
+          description: The updated inventory, with the selected frame equipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The item does not exist or is not owned by the user.
+
   /admin/guardians:
     get:
       operationId: listGuardiansForModeration
@@ -808,6 +907,58 @@ components:
           enum: [Warrior, Brawler, Ranger, Mage]
         artUrl:
           type: string
+
+    ShopState:
+      type: object
+      required: [coinBalance, items]
+      properties:
+        coinBalance:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopItem'
+
+    ShopItem:
+      type: object
+      required: [id, name, description, price, frameColor, owned, equipped]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: integer
+          minimum: 0
+        frameColor:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        owned:
+          type: boolean
+        equipped:
+          type: boolean
+
+    BattleRewardRequest:
+      type: object
+      required: [battleId]
+      properties:
+        battleId:
+          type: string
+          format: uuid
+
+    BattleReward:
+      type: object
+      required: [coinBalance, coinsAwarded]
+      properties:
+        coinBalance:
+          type: integer
+          minimum: 0
+        coinsAwarded:
+          type: integer
+          minimum: 0
 
     ErrorResponse:
       type: object

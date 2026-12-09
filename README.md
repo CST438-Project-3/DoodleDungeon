@@ -136,6 +136,24 @@ For Android, use `npm.cmd run android` with an emulator/device. Rebuild an exist
 development client after installing the new `react-native-svg` dependency.
 Android Studio supplies SDK/emulator tools; it is not required for browser testing.
 
+## Battles, coins, and shop
+
+The **Shop** tab shows the signed-in account's balance and offers Moss, Ember, and
+Arcane guardian portrait frames. A winning practice battle grants 10 coins; losses
+and draws do not. Purchase a frame with coins and select **Equip** to apply it to
+guardian cards and your team in battle. The balance, purchases, and equipped frame
+are saved to the account.
+
+The practice battle currently runs in the client. Reward claims use a fixed
+server-side amount and a unique battle ID to prevent duplicate payouts for normal
+retries, but the server does not independently simulate or verify the battle result.
+Treat these coins as demo progression rather than tamper-proof or redeemable
+currency.
+
+The shop UI lives in `app-frontend/src/shop/ShopScreen.tsx`; its API client is
+`app-frontend/src/shop/shopApi.ts`. The backend catalog, purchase validation, and
+wallet persistence are in `api-backend/src/main/java/com/cst438/doodledungeon/api/shop/`.
+
 ## GitHub configuration
 
 The client exchanges the authorization code with the backend and displays the
