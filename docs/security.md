@@ -22,6 +22,23 @@ tests cross-user roster listing, replacement, update, and deletion, as well as
 rejecting foreign guardians; [UserControllerIntegrationTest.java](../api-backend/src/test/java/com/cst438/doodledungeon/api/user/UserControllerIntegrationTest.java)
 covers the signed-in user's `/me` profile operations.
 
+**HTML or DOM tampering:** Browser developer tools can change the ID shown on
+a card or a button's request argument. That change is not trusted by the API:
+the API requires a valid bearer token, derives the current user's ID from the
+token principal, and uses that ID together with the submitted resource ID in
+the database query. Therefore, editing a displayed roster or guardian ID and
+resubmitting the request will not expose or change another account's data.
+
+For a card-check demonstration, sign in to account A, obtain a resource ID
+owned by account B, and submit a request using that ID as account A:
+
+- Creating a roster with account B's guardian ID must return `400`.
+- Updating or deleting account B's roster ID as account A must return `404`.
+- Fetching account B's guardian ID as account A must return `404`.
+
+The HTTP response is the security boundary; success depends on the API
+owner check, not on whether the ID was originally visible in the page.
+
 ### Spoofing: token theft or replay
 
 **Threat:** Anyone holding a bearer token can replay it until it expires.
