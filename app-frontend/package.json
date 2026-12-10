@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
-    "expo": "~58.0.23",
+    "expo": "~58.1.1",
     "expo-auth-session": "~58.0.17",
     "expo-crypto": "~58.0.7",
     "expo-dev-client": "~58.0.18",
