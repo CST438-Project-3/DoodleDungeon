@@ -29,6 +29,7 @@ const profile: UserProfile = {
     email: 'player@example.com',
     displayName: 'Dungeon Player',
     avatarUrl: null,
+    friendCode: '0042',
 };
 
 beforeEach(() => {
@@ -48,6 +49,7 @@ test('opens the profile screen from the signed-in home screen', async () => {
         />,
     );
 
+    expect(await screen.findByText('Friend code #0042')).toBeOnTheScreen();
     await fireEvent.press(await screen.findByRole('button', { name: 'Profile' }));
 
     expect(await screen.findByText('Your profile')).toBeOnTheScreen();

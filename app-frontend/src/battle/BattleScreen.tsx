@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ApiError } from '../api';
 import { GuardianArtwork } from '../guardians/GuardianDrawing';
 import type { SavedGuardian } from '../guardians/guardianApi';
-import { rosterClient, type Roster } from '../rosters/roster';
+import { getFriendDefense, rosterClient, type Roster, type RosterMember } from '../rosters/roster';
 import { claimBattleWin } from '../shop/shopApi';
 import { DAMAGE_VARIATION, GUARD_CHANCE, isBattleClass, MOVES, simulateBattle,
   type BattleGuardian, type BattleTurn, type Fighter } from './battle';
@@ -32,19 +32,28 @@ const SAMPLE_LINEUP: Lineup = { id: 'sample', name: 'Sample team', guardians: SA
 const AIM_MS = 800;
 const RESULT_MS = 1700;
 
-function savedLineups(rosters: Roster[]): Lineup[] {
-  return rosters.flatMap((roster, index) => {
-    const guardians = roster.members.flatMap(member => isBattleClass(member.guardianClass) ? [{
+function battleGuardians(members: RosterMember[]): BattleGuardian[] {
+  return members.flatMap(member => isBattleClass(member.guardianClass) ? [{
       id: member.id,
       name: member.name?.trim() || 'Unnamed guardian',
       guardianClass: member.guardianClass,
       artUrl: member.artUrl,
-    }] : []);
+  }] : []);
+}
+
+function savedLineups(rosters: Roster[]): Lineup[] {
+  return rosters.filter(roster => roster.purpose !== 'defending').flatMap((roster, index) => {
+    const guardians = battleGuardians(roster.members);
     return guardians.length ? [{ id: roster.rosterId, name: `Roster ${index + 1}`, guardians }] : [];
   });
 }
 
 export default function BattleScreen({ token, guardians, onSessionExpired, portraitFrameColor }: Props) {
+  const [mode, setMode] = useState<'practice' | 'friend'>('practice');
+  const [friendCode, setFriendCode] = useState('');
+  const [friend, setFriend] = useState<{ name: string; guardians: BattleGuardian[] } | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [friendError, setFriendError] = useState<string | null>(null);
   const [lineups, setLineups] = useState<Lineup[]>([]);
   const [rosterStatus, setRosterStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [selectedId, setSelectedId] = useState(SAMPLE_LINEUP.id);
@@ -57,7 +66,9 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
   const [rewardStatus, setRewardStatus] = useState<'idle' | 'pending' | 'granted' | 'failed'>('idle');
   const [rewardError, setRewardError] = useState<string | null>(null);
   const activeBattleId = useRef<string | null>(null);
-  const selected = lineups.find(lineup => lineup.id === selectedId) ?? SAMPLE_LINEUP;
+  const friendMode = mode === 'friend';
+  const selected = lineups.find(lineup => lineup.id === selectedId) ?? (friendMode ? lineups[0] : SAMPLE_LINEUP);
+  const opponent = friendMode ? friend?.guardians ?? [] : PRACTICE_TEAM;
   const turns = battle?.turns ?? [];
   const endFrame = turns.length * 2;
   const finished = battle !== null && frame >= endFrame;
@@ -120,14 +131,39 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
   }, [battleId, onSessionExpired, rewardStatus, token]);
 
   useEffect(() => {
-    if (finished && battle?.winner === 'attackers' && rewardStatus === 'idle') {
+    if (!friendMode && finished && battle?.winner === 'attackers' && rewardStatus === 'idle') {
       void awardWin();
     }
-  }, [awardWin, battle?.winner, finished, rewardStatus]);
+  }, [awardWin, battle?.winner, finished, friendMode, rewardStatus]);
+
+  async function findFriend() {
+    const code = friendCode.trim().replace(/^#/, '');
+    if (!/^[0-9]{4}$/.test(code) || lookingUp) return;
+    setLookingUp(true);
+    setFriendError(null);
+    setFriend(null);
+    try {
+      const defense = await getFriendDefense(token, code);
+      const defenders = battleGuardians(defense.members);
+      if (!defenders.length) {
+        setFriendError('This friend has no active guardians.');
+        return;
+      }
+      setFriend({ name: defense.displayName?.trim() || 'Your friend', guardians: defenders });
+    } catch (problem) {
+      if (problem instanceof ApiError && problem.status === 401) onSessionExpired();
+      setFriendError(problem instanceof ApiError && problem.status === 404
+        ? 'No friend with an active defense matches that code.'
+        : 'Unable to load this friend. Please try again.');
+    } finally {
+      setLookingUp(false);
+    }
+  }
 
   function startBattle() {
-    const nextBattleId = Crypto.randomUUID();
-    setBattle(simulateBattle(selected.guardians, PRACTICE_TEAM));
+    if (!selected || !opponent.length) return;
+    const nextBattleId = friendMode ? null : Crypto.randomUUID();
+    setBattle(simulateBattle(selected.guardians, opponent));
     setFrame(0);
     setPlaying(true);
     setShowLog(false);
@@ -138,47 +174,70 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
   }
 
   const result = battle?.winner === 'attackers' ? 'Winner!' : battle?.winner === 'defenders' ? 'Loser!' : 'Draw!';
-  const choices = [SAMPLE_LINEUP, ...lineups];
+  const choices = friendMode ? lineups : [SAMPLE_LINEUP, ...lineups];
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.titleGroup}>
-        <Text accessibilityRole="header" style={styles.title}>Practice battle</Text>
+        <Text accessibilityRole="header" style={styles.title}>{friendMode ? 'Friend battle' : 'Practice battle'}</Text>
         <Text style={styles.muted}>Choose a team and watch it fight automatically.</Text>
       </View>
 
       {!battle && (
         <View style={styles.setup}>
+          <View style={styles.actions} accessibilityRole="tablist" accessibilityLabel="Battle mode">
+            {(['practice', 'friend'] as const).map(option => (
+              <Pressable key={option} accessibilityRole="tab" aria-selected={mode === option} disabled={lookingUp}
+                onPress={() => setMode(option)} style={[styles.control, mode === option && styles.selected]}>
+                <Text style={styles.controlText}>{option === 'friend' ? 'Attack a friend' : 'Practice'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {friendMode && (
+            <View style={styles.setup}>
+              <View style={styles.actions}>
+                <TextInput accessibilityLabel="Friend code" placeholder="#0000" value={friendCode}
+                  keyboardType="number-pad" maxLength={5} editable={!lookingUp}
+                  onChangeText={value => { setFriendCode(value); setFriend(null); setFriendError(null); }}
+                  onSubmitEditing={() => { void findFriend(); }} style={styles.codeInput} />
+                <Control label={lookingUp ? 'Searching…' : 'Find friend'}
+                  disabled={lookingUp || !/^#?[0-9]{4}$/.test(friendCode.trim())} onPress={() => { void findFriend(); }} />
+              </View>
+              {friendError && <Text accessibilityRole="alert" style={styles.rewardError}>{friendError}</Text>}
+              {friend && <Text accessibilityLiveRegion="polite" style={styles.bold}>{'Opponent: ' + friend.name}</Text>}
+            </View>
+          )}
           <Text accessibilityRole="header" style={styles.sectionTitle}>Choose your roster</Text>
           <View style={styles.actions} accessibilityRole="radiogroup">
             {choices.map(lineup => (
               <Pressable key={lineup.id} accessibilityRole="radio"
-                accessibilityState={{ checked: lineup.id === selected.id }}
+                accessibilityState={{ checked: lineup.id === selected?.id }}
                 onPress={() => setSelectedId(lineup.id)}
-                style={[styles.control, lineup.id === selected.id && styles.selected]}>
+                style={[styles.control, lineup.id === selected?.id && styles.selected]}>
                 <Text style={styles.controlText}>{lineup.name}</Text>
               </Pressable>
             ))}
           </View>
           {rosterStatus === 'loading' && <Text style={styles.muted}>Loading saved rosters…</Text>}
-          {rosterStatus === 'unavailable' && <Text style={styles.muted}>Saved rosters are unavailable. You can still use the sample team.</Text>}
+          {rosterStatus === 'unavailable' && <Text style={styles.muted}>Saved rosters are unavailable.</Text>}
           {rosterStatus === 'ready' && lineups.length === 0 && (
-            <Text style={styles.muted}>Add a guardian to a saved roster to use it here.</Text>
+            <Text style={styles.muted}>Add a guardian to an attacking roster to use it here.</Text>
           )}
         </View>
       )}
 
       <View style={styles.arena}>
-        <TeamPanel label="Your team" guardians={teams?.attackers ?? selected.guardians} artwork={artwork}
+        <TeamPanel label="Your team" guardians={teams?.attackers ?? selected?.guardians ?? []} artwork={artwork}
           activeId={displayedTurn?.team === 'attackers' ? displayedTurn.actorId : undefined}
           targetIds={displayedTurn?.targetTeam === 'attackers' ? displayedTurn.targetIds : undefined}
           hits={impactTurn?.targetTeam === 'attackers' ? impactTurn.hits : undefined}
           frame={frame} reduceMotion={reduceMotion} portraitFrameColor={portraitFrameColor} />
-        <TeamPanel label="Practice defenders" guardians={teams?.defenders ?? PRACTICE_TEAM}
+        <TeamPanel label={friendMode ? friend?.name || 'Friend defense' : 'Practice defenders'}
+          guardians={teams?.defenders ?? opponent}
           activeId={displayedTurn?.team === 'defenders' ? displayedTurn.actorId : undefined}
           targetIds={displayedTurn?.targetTeam === 'defenders' ? displayedTurn.targetIds : undefined}
           hits={impactTurn?.targetTeam === 'defenders' ? impactTurn.hits : undefined}
-          frame={frame} reduceMotion={reduceMotion} defender />
+          frame={frame} reduceMotion={reduceMotion} defender={!friendMode} />
         {finished && (
           <View pointerEvents="none" style={styles.resultOverlay}>
             <Text accessibilityRole="header" accessibilityLiveRegion="polite"
@@ -197,7 +256,7 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
           {aiming ? displayedTurn.intent : displayedTurn.text}
         </Text>}
         <View style={styles.actions}>
-          {!battle && <Control label="Start battle" onPress={startBattle} primary />}
+          {!battle && <Control label="Start battle" disabled={!selected || !opponent.length} onPress={startBattle} primary />}
           {battle && !finished && (
             <>
               <Control label={playing ? 'Pause' : 'Resume'} onPress={() => setPlaying(!playing)} primary />
@@ -217,7 +276,7 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
         {showLog && turns.slice(0, completed).map((turn, index) => (
           <Text key={index} style={styles.logEntry}>{index + 1}. {turn.text}</Text>
         ))}
-        {finished && battle?.winner === 'attackers' && (
+        {!friendMode && finished && battle?.winner === 'attackers' && (
           <View>
             {rewardStatus === 'pending' && <Text accessibilityRole="status" style={styles.rewardText}>Saving your 10-coin reward…</Text>}
             {rewardError && <Text accessibilityRole={rewardStatus === 'failed' ? 'alert' : 'status'}
@@ -244,9 +303,12 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
   );
 }
 
-function Control({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {
+function Control({ label, onPress, primary = false, disabled }: {
+  label: string; onPress: () => void; primary?: boolean; disabled?: boolean;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.control, primary && styles.primary]}>
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+      style={[styles.control, primary && styles.primary, disabled && styles.disabledControl]}>
       <Text style={[styles.controlText, primary && styles.primaryText]}>{label}</Text>
     </Pressable>
   );
@@ -344,6 +406,9 @@ function BattlePortrait({ children, name, defender, damage, frame, reduceMotion,
 }
 
 const styles = StyleSheet.create({
+  codeInput: { minHeight: 44, minWidth: 110, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff',
+    borderWidth: 1, borderColor: '#b8c6bc', color: '#263a35' },
+  disabledControl: { opacity: 0.5 },
   page: { flex: 1, backgroundColor: '#f4f1eb' },
   content: { alignSelf: 'center', width: '100%', maxWidth: 950, padding: 24, gap: 16 },
   titleGroup: { gap: 4 },
