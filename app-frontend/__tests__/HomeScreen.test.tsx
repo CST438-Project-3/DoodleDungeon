@@ -29,7 +29,7 @@ describe('HomeScreen roster navigation', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Rosters' }));
 
     expect(await screen.findByRole('header', { name: 'My rosters' })).toBeOnTheScreen();
-    expect(await screen.findByText('You do not have any rosters yet.')).toBeOnTheScreen();
+    expect(await screen.findByText('No attacking teams yet')).toBeOnTheScreen();
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/user/rosters'),
       expect.objectContaining({

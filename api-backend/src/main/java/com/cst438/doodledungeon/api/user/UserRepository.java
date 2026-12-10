@@ -18,7 +18,7 @@ public class UserRepository {
     public Optional<UserProfile> findById(UUID userId) {
         List<UserProfile> users = jdbcTemplate.query(
                 """
-                SELECT id, email, display_name, avatar_url
+                SELECT id, email, display_name, avatar_url, friend_code
                 FROM app_users
                 WHERE id = ?
                 """,
@@ -26,7 +26,8 @@ public class UserRepository {
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("email"),
                         resultSet.getString("display_name"),
-                        resultSet.getString("avatar_url")
+                        resultSet.getString("avatar_url"),
+                        resultSet.getString("friend_code")
                 ),
                 userId
         );

@@ -107,7 +107,7 @@ class RosterControllerTest {
 
     @Test
     void postRosterReturnsCreatedRosterAndLocation() throws Exception {
-        given(rosterService.create(eq(USER_ID), anyList()))
+        given(rosterService.create(eq(USER_ID), anyList(), eq("attacking")))
                 .willReturn(roster());
 
         mockMvc.perform(post("/api/user/rosters")
@@ -233,7 +233,7 @@ class RosterControllerTest {
     }
 
     private static Roster roster() {
-        return new Roster(ROSTER_ID, USER_ID,
+        return new Roster(ROSTER_ID, USER_ID, "attacking", false,
                 List.of(new RosterMember(GUARDIAN_ID, "Oak", "Mage", "https://example.test/oak.png")));
     }
 

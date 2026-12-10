@@ -5,6 +5,7 @@ export type UserProfile = {
     email: string | null;
     displayName: string | null;
     avatarUrl: string | null;
+    friendCode?: string;
 };
 
 export function getMyProfile(token: string) {

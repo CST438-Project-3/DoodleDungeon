@@ -43,7 +43,13 @@ public class RosterController {
     public ResponseEntity<Roster> create(
             Principal principal,
             @RequestBody RosterRequest request) {
-        Roster roster = rosterService.create(userId(principal), members(request));
+        UUID owner = userId(principal);
+        List<UUID> guardianIds = members(request);
+        String purpose = request.purpose() == null ? "attacking" : request.purpose();
+        if (!purpose.equals("attacking") && !purpose.equals("defending")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Roster purpose must be attacking or defending.");
+        }
+        Roster roster = rosterService.create(owner, guardianIds, purpose);
         URI location = URI.create("/api/user/rosters/" + roster.rosterId());
         return ResponseEntity.created(location).body(roster);
     }
@@ -68,6 +74,24 @@ public class RosterController {
         // Keep the missing/unowned behavior consistent with PUT.
         return rosterService.updateMembers(userId(principal), rosterId, members(request))
                 .orElseThrow(() -> notFound(rosterId));
+    }
+
+    @PutMapping("/{rosterId}/active-defense")
+    public ResponseEntity<Void> activateDefense(Principal principal, @PathVariable UUID rosterId) {
+        if (!rosterService.setActiveDefense(userId(principal), rosterId)) {
+            throw notFound(rosterId);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/friend-defense/{friendCode}")
+    public FriendDefense getFriendDefense(Principal principal, @PathVariable String friendCode) {
+        UUID user = userId(principal);
+        if (!friendCode.matches("[0-9]{4}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a four-digit friend code.");
+        }
+        return rosterService.findFriendDefense(user, friendCode).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "No friend with an active defense matches that code."));
     }
 
     // A successful delete has no response body; false means missing or owned by someone else.

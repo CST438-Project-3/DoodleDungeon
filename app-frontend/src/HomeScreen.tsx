@@ -18,11 +18,10 @@ import { GuardianArtwork } from './guardians/GuardianDrawing';
 import { listGuardians, saveGuardian, type SavedGuardian } from './guardians/guardianApi';
 import type { Guardian } from './guardians/guardian';
 import RostersScreen from './rosters/RostersScreen';
-import type { RosterGuardian } from './rosters/roster';
 import ShopScreen from './shop/ShopScreen';
 import type { ShopState } from './shop/shopApi';
 import UserSettingsScreen from './users/UserSettingsScreen';
-import type { UserProfile } from './users/userApi';
+import { getMyProfile, type UserProfile } from './users/userApi';
 import UserProfileScreen from './users/UserProfileScreen';
 
 type Props = {
@@ -43,6 +42,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
   const [viewingAdmin, setViewingAdmin] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [welcomeName, setWelcomeName] = useState(displayName);
+  const [friendCode, setFriendCode] = useState<{ token: string; code: string } | null>(null);
   const [shopState, setShopState] = useState<ShopState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +71,14 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     }).catch(() => {
       if (active) setAdminToken(null);
     });
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    getMyProfile(token).then(profile => {
+      if (active && profile?.friendCode) setFriendCode({ token, code: profile.friendCode });
+    }).catch(() => {});
     return () => { active = false; };
   }, [token]);
 
@@ -115,9 +123,6 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
     );
   }
 
-  const rosterGuardians: RosterGuardian[] = guardians.map(({ id, name, guardianClass }) => ({
-    id, name, guardianClass,
-  }));
   const equippedFrameColor = shopState?.items.find(item => item.equipped)?.frameColor;
 
   return (
@@ -129,11 +134,16 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
                 <Text style={styles.navLabel}>Admin</Text>
               </Pressable>
             )}
-            <Pressable accessibilityRole="button" accessibilityLabel="DoodleDungeon home"
-              onPress={() => { setTab('Guardians'); void refresh(); }} style={styles.brand}>
-              <Text style={styles.title}>DoodleDungeon</Text>
-              <Text style={styles.subtitle}>Welcome, {welcomeName}!</Text>
-            </Pressable>
+            <View>
+              <Pressable accessibilityRole="button" accessibilityLabel="DoodleDungeon home"
+                onPress={() => { setTab('Guardians'); void refresh(); }} style={styles.brand}>
+                <Text style={styles.title}>DoodleDungeon</Text>
+                <Text style={styles.subtitle}>Welcome, {welcomeName}!</Text>
+              </Pressable>
+              {friendCode?.token === token && (
+                <Text selectable style={styles.friendCode}>Friend code #{friendCode.code}</Text>
+              )}
+            </View>
           </View>
           <View style={styles.headerActions}>
             <Text style={styles.count}>
@@ -200,7 +210,7 @@ export default function HomeScreen({ token, displayName, onLogout, onSessionExpi
               </View>
             </ScrollView>
           )}
-          {tab === 'Rosters' && <RostersScreen token={token} guardians={rosterGuardians}
+          {tab === 'Rosters' && <RostersScreen token={token} guardians={guardians}
             onSessionExpired={onSessionExpired} />}
           {tab === 'Battle' && <BattleScreen token={token} guardians={guardians}
             onSessionExpired={onSessionExpired}
@@ -238,6 +248,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15, color: '#52615a', lineHeight: 22 },
   headerStart: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   brand: { minHeight: 44, justifyContent: 'center' },
+  friendCode: { color: '#31564a', fontSize: 13, fontWeight: '700', marginTop: 2 },
   adminButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center',
     backgroundColor: '#e5ebe5', borderRadius: 8 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },

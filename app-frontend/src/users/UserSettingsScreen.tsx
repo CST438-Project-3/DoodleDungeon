@@ -67,6 +67,20 @@ export default function UserSettingsScreen({
         void loadProfile();
     }, [loadProfile]);
 
+    async function copyFriendCode() {
+        if (!profile?.friendCode) return;
+        if (!globalThis.navigator?.clipboard) {
+            setNotice('Select the friend code to copy it.');
+            return;
+        }
+        try {
+            await globalThis.navigator.clipboard.writeText('#' + profile.friendCode);
+            setNotice('Friend code copied.');
+        } catch {
+            setNotice('Select the friend code to copy it.');
+        }
+    }
+
     async function saveProfile() {
         const trimmedName = displayName.trim();
 
@@ -136,6 +150,13 @@ export default function UserSettingsScreen({
 
         <Text style={styles.label}>Email</Text>
             <Text style={styles.value}>{profile.email || 'No email available'}</Text>
+            {profile.friendCode && (
+                <View style={styles.friendCode}>
+                    <Text selectable accessibilityLabel={'Friend code #' + profile.friendCode}
+                        style={styles.label}>Friend code · #{profile.friendCode}</Text>
+                    <Button title="Copy friend code" onPress={() => { void copyFriendCode(); }} />
+                </View>
+            )}
 
         <Text style={styles.label}>Display name</Text>
     <TextInput
@@ -194,6 +215,7 @@ export default function UserSettingsScreen({
         }
 
         const styles = StyleSheet.create({
+    friendCode: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
             page: {
                 flexGrow: 1,
                 padding: 24,
