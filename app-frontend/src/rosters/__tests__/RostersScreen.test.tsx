@@ -5,7 +5,7 @@ import { Roster, RosterClient, RosterRequestError } from '../roster';
 function makeClient(): jest.Mocked<RosterClient> {
   return {
     list: jest.fn().mockResolvedValue([]), create: jest.fn(), replace: jest.fn(),
-    updateMembers: jest.fn(), remove: jest.fn().mockResolvedValue(undefined),
+    updateMembers: jest.fn(), activateDefense: jest.fn(), remove: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -31,14 +31,13 @@ describe('RostersScreen', () => {
     const client = makeClient();
     client.list.mockResolvedValue([{
       rosterId: 'r1', userId: 'u1',
-      members: [oak, { id: pineId, name: null, guardianClass: 'Ranger', artUrl: '' }],
+      members: [oak, { id: '44444444-4444-4444-8444-444444444444', name: null, guardianClass: 'Ranger', artUrl: '' }],
     }]);
     await render(<RostersScreen token="test-session" guardians={guardians} onClose={jest.fn()} client={client} />);
     expect(await screen.findByText('Roster 1')).toBeOnTheScreen();
     expect(client.list).toHaveBeenCalledWith('test-session');
-    await fireEvent.press(screen.getByRole('button', { name: 'Manage guardians' }));
-    expect(screen.getByText('1. Oak (Mage)')).toBeOnTheScreen();
-    expect(screen.getByText('2. Guardian 2 (Ranger)')).toBeOnTheScreen();
+    expect(screen.getByText('Oak')).toBeOnTheScreen();
+    expect(screen.getByText('Unnamed guardian')).toBeOnTheScreen();
   });
 
   it('shows a failed load and lets the user retry', async () => {
@@ -47,7 +46,7 @@ describe('RostersScreen', () => {
     await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to reach the server.');
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh rosters' }));
-    expect(await screen.findByText('You do not have any rosters yet.')).toBeOnTheScreen();
+    expect(await screen.findByText('No attacking teams yet')).toBeOnTheScreen();
     expect(client.list).toHaveBeenCalledTimes(2);
   });
 
@@ -71,23 +70,23 @@ describe('RostersScreen', () => {
     }]);
     await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
     await screen.findByText('Roster 1');
-    await fireEvent.press(screen.getByRole('button', { name: 'Manage guardians' }));
-    expect(screen.getByText(`1. ${name} (Mage)`)).toBeOnTheScreen();
+    expect(screen.getByText(name)).toBeOnTheScreen();
   });
 
   it('creates a roster with selected guardians and requires confirmation before deleting it', async () => {
     const client = makeClient();
     client.create.mockResolvedValue({ rosterId: 'r1', userId: 'u1', members: [oak] });
     await render(<RostersScreen token="test-session" guardians={guardians} onClose={jest.fn()} client={client} />);
-    await screen.findByText('You do not have any rosters yet.');
-    await fireEvent.press(screen.getByRole('button', { name: 'Add Oak to the new roster' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Create roster' }));
-    expect(await screen.findByText('1. Oak (Mage)')).toBeOnTheScreen();
-    expect(client.create).toHaveBeenCalledWith('test-session', [oakId]);
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete roster' }));
+    await screen.findByText('No attacking teams yet');
+    await fireEvent.press(screen.getByRole('button', { name: '+ New attacking team' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oak' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
+    expect(await screen.findByText('Oak')).toBeOnTheScreen();
+    expect(client.create).toHaveBeenCalledWith('test-session', [oakId], 'attacking');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete team' }));
     expect(client.remove).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm deletion' }));
-    expect(await screen.findByText('You do not have any rosters yet.')).toBeOnTheScreen();
+    expect(await screen.findByText('No attacking teams yet')).toBeOnTheScreen();
     expect(client.remove).toHaveBeenCalledWith('test-session', 'r1');
   });
 
@@ -100,12 +99,12 @@ describe('RostersScreen', () => {
     });
     await render(<RostersScreen token="test-session" guardians={guardians} onClose={jest.fn()} client={client} />);
     await screen.findByText('Roster 1');
-    await fireEvent.press(screen.getByRole('button', { name: 'Manage guardians' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Oak from the roster' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Add Pine to the roster' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Save guardian changes' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit team' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Oak' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Pine' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
     expect(client.updateMembers).toHaveBeenCalledWith('test-session', 'r1', [pineId]);
-    expect(await screen.findByText('1. Pine (Ranger)')).toBeOnTheScreen();
+    expect(await screen.findByText('Pine')).toBeOnTheScreen();
   });
 
   it('keeps the roster visible if deletion fails', async () => {
@@ -114,7 +113,7 @@ describe('RostersScreen', () => {
     client.remove.mockRejectedValue(new Error('Unable to delete roster.'));
     await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
     await screen.findByText('Roster 1');
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete roster' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete team' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm deletion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to delete roster.');
     expect(screen.getByText('Roster 1')).toBeOnTheScreen();
@@ -126,7 +125,7 @@ describe('RostersScreen', () => {
     client.list.mockResolvedValue([{ rosterId: 'r1', userId: 'u1', members: [] }]);
     await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
     await screen.findByText('Roster 1');
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete roster' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete team' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel deletion' }));
     expect(client.remove).not.toHaveBeenCalled();
     expect(screen.getByText('Roster 1')).toBeOnTheScreen();
@@ -137,12 +136,14 @@ describe('RostersScreen', () => {
     const client = makeClient();
     client.create.mockRejectedValueOnce(new Error('The server could not save this roster.'))
       .mockResolvedValueOnce({ rosterId: 'r1', userId: 'u1', members: [] });
-    await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
-    await screen.findByText('You do not have any rosters yet.');
-    await fireEvent.press(screen.getByRole('button', { name: 'Create roster' }));
+    await render(<RostersScreen token="test-session" guardians={guardians} onClose={jest.fn()} client={client} />);
+    await screen.findByText('No attacking teams yet');
+    await fireEvent.press(screen.getByRole('button', { name: '+ New attacking team' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oak' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The server could not save this roster.');
     expect(screen.queryByText('Roster 1')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Create roster' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
     expect(await screen.findByText('Roster 1')).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -151,15 +152,15 @@ describe('RostersScreen', () => {
     const client = makeClient();
     let completeOldRequest!: (rosters: Roster[]) => void;
     client.list.mockImplementationOnce(() => new Promise(resolve => { completeOldRequest = resolve; }))
-      .mockResolvedValueOnce([{ rosterId: 'new-roster', userId: 'new-user', members: [] }]);
+      .mockResolvedValueOnce([{ rosterId: 'new-roster', userId: 'new-user', members: [{ ...oak, name: 'New user guardian' }] }]);
     const view = await render(<RostersScreen token="old-session" onClose={jest.fn()} client={client} />);
     await view.rerender(<RostersScreen token="new-session" onClose={jest.fn()} client={client} />);
-    expect(await screen.findByText('ID: new-roster')).toBeOnTheScreen();
+    expect(await screen.findByText('New user guardian')).toBeOnTheScreen();
     await act(async () => {
-      completeOldRequest([{ rosterId: 'old-roster', userId: 'old-user', members: [] }]);
+      completeOldRequest([{ rosterId: 'old-roster', userId: 'old-user', members: [{ ...oak, name: 'Old user guardian' }] }]);
     });
-    expect(screen.queryByText('ID: old-roster')).toBeNull();
-    expect(screen.getByText('ID: new-roster')).toBeOnTheScreen();
+    expect(screen.queryByText('Old user guardian')).toBeNull();
+    expect(screen.getByText('New user guardian')).toBeOnTheScreen();
     expect(client.list).toHaveBeenLastCalledWith('new-session');
   });
 
@@ -167,14 +168,39 @@ describe('RostersScreen', () => {
     const client = makeClient();
     let finishCreate!: (roster: Roster) => void;
     client.create.mockImplementation(() => new Promise(resolve => { finishCreate = resolve; }));
-    await render(<RostersScreen token="test-session" onClose={jest.fn()} client={client} />);
-    await screen.findByText('You do not have any rosters yet.');
-    await fireEvent.press(screen.getByRole('button', { name: 'Create roster' }));
-    expect(screen.getByRole('button', { name: 'Create roster' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Create roster' }));
+    await render(<RostersScreen token="test-session" guardians={guardians} onClose={jest.fn()} client={client} />);
+    await screen.findByText('No attacking teams yet');
+    await fireEvent.press(screen.getByRole('button', { name: '+ New attacking team' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oak' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Saving…' }));
     expect(client.create).toHaveBeenCalledTimes(1);
     await act(async () => { finishCreate({ rosterId: 'r1', userId: 'u1', members: [] }); });
-    expect(screen.getByRole('button', { name: 'Create roster' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '+ New attacking team' })).toBeEnabled();
     expect(screen.getAllByText('Roster 1')).toHaveLength(1);
   });
+  it('keeps defending teams separate and saves the purpose from the selected tab', async () => {
+    const client = makeClient();
+    const defender = { ...oak, id: '33333333-3333-4333-8333-333333333333', name: 'Lookout' };
+    client.list.mockResolvedValue([
+      { rosterId: 'a', userId: 'u1', members: [oak] },
+      { rosterId: 'd', userId: 'u1', purpose: 'defending', members: [defender] },
+    ]);
+    client.create.mockResolvedValue({ rosterId: 'd2', userId: 'u1', purpose: 'defending', members: [oak] });
+    await render(<RostersScreen token="test-session" guardians={guardians} client={client} />);
+    expect(await screen.findByText('Oak')).toBeOnTheScreen();
+    expect(screen.queryByText('Lookout')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Defending' }));
+    expect(await screen.findByText('Lookout')).toBeOnTheScreen();
+    expect(screen.queryByText('Oak')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '+ New defending team' }));
+    await fireEvent.changeText(screen.getByLabelText('Search guardians'), 'mage');
+    expect(screen.queryByRole('button', { name: 'Add Pine' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oak' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save team' }));
+    expect(client.create).toHaveBeenCalledWith('test-session', [oakId], 'defending');
+    expect(await screen.findByText('Oak')).toBeOnTheScreen();
+  });
+
 });

@@ -56,7 +56,7 @@ test.describe('roster navigation', () => {
 
     await page.getByRole('tab', { name: 'Rosters' }).click();
     await expect(page.getByRole('heading', { name: 'My rosters' })).toBeVisible();
-    await expect(page.getByText('You do not have any rosters yet.')).toBeVisible();
+    await expect(page.getByText('No attacking teams yet')).toBeVisible();
 
     await page.getByRole('button', { name: 'DoodleDungeon home' }).click();
     await expect(page.getByText('Welcome, Roster Tester!')).toBeVisible();
