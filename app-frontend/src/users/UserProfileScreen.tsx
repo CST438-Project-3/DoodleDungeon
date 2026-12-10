@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Button,
-    Image,
     ScrollView,
     StyleSheet,
     Text,
@@ -10,6 +9,8 @@ import {
 } from 'react-native';
 import { ApiError } from '../api';
 import type { SavedGuardian } from '../guardians/guardianApi';
+import { PlayerAvatar } from '../shop/ShopArt';
+import type { ShopState } from '../shop/shopApi';
 import { getMyProfile, type UserProfile } from './userApi';
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
     onClose?: () => void;
     heading?: string;
     onSessionExpired: () => void;
+    shop?: ShopState | null;
 };
 
 const guardianClasses = ['Warrior', 'Brawler', 'Ranger', 'Mage'] as const;
@@ -28,6 +30,7 @@ export default function UserProfileScreen({
                                               onClose,
                                               heading = 'Your profile',
                                               onSessionExpired,
+                                              shop,
                                           }: Props) {
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
@@ -93,13 +96,8 @@ export default function UserProfileScreen({
 
             {!loading && profile && (
                 <View style={styles.profileCard}>
-                    {profile.avatarUrl ? (
-                        <Image
-                            accessibilityLabel="Profile picture"
-                            source={{ uri: profile.avatarUrl }}
-                            style={styles.avatar}
-                        />
-                    ) : null}
+                    <PlayerAvatar name={profile.displayName || profile.email || 'Player'} uri={profile.avatarUrl}
+                        shop={shop} size={72} label="Profile picture" />
 
                     <Text style={styles.displayName}>
                         {profile.displayName || 'DoodleDungeon player'}
@@ -191,11 +189,6 @@ const styles = StyleSheet.create({
         gap: 8,
         borderRadius: 12,
         backgroundColor: '#ffffff',
-    },
-    avatar: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
     },
     displayName: {
         fontSize: 21,
