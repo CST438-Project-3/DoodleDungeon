@@ -19,9 +19,12 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
 @Service
 public class OAuthService {
+    private static final String ANDROID_CALLBACK = "doodledungeon://login";
     private final RestClient restClient;
     private final String githubClientId;
     private final String githubClientSecret;
+    private final String githubAndroidClientId;
+    private final String githubAndroidClientSecret;
     private final String googleClientId;
     private final String googleClientSecret;
     private final java.util.Set<String> allowedRedirectUris;
@@ -34,6 +37,8 @@ public class OAuthService {
             SessionTokens tokens,
             @Value("${oauth.github.client-id}") String githubClientId,
             @Value("${oauth.github.client-secret}") String githubClientSecret,
+            @Value("${oauth.github.android-client-id:}") String githubAndroidClientId,
+            @Value("${oauth.github.android-client-secret:}") String githubAndroidClientSecret,
             @Value("${oauth.google.client-id}") String googleClientId,
             @Value("${oauth.google.client-secret}") String googleClientSecret,
             @Value("${oauth.allowed-redirect-uris}") String allowedRedirectUris
@@ -43,6 +48,8 @@ public class OAuthService {
         this.tokens = tokens;
         this.githubClientId = githubClientId;
         this.githubClientSecret = githubClientSecret;
+        this.githubAndroidClientId = githubAndroidClientId;
+        this.githubAndroidClientSecret = githubAndroidClientSecret;
         this.googleClientId = googleClientId;
         this.googleClientSecret = googleClientSecret;
         this.allowedRedirectUris = java.util.Arrays.stream(allowedRedirectUris.split(","))
@@ -65,13 +72,14 @@ public class OAuthService {
     }
 
     private UserResponse exchangeGithub(LoginRequest request) {
-        ProviderCredentials credentials = credentials("github", request.clientId());
+        ProviderCredentials credentials = credentials("github", request);
         JsonNode token = postForm(
                 "https://github.com/login/oauth/access_token",
                 form("client_id", credentials.clientId(),
                         "client_secret", credentials.secret(),
                         "code", request.code(),
-                        "redirect_uri", request.redirectUri()),
+                        "redirect_uri", request.redirectUri(),
+                        "code_verifier", request.codeVerifier()),
                 MediaType.APPLICATION_JSON
         );
         String accessToken = required(token, "access_token");
@@ -90,7 +98,7 @@ public class OAuthService {
     }
 
     private UserResponse exchangeGoogle(LoginRequest request) {
-        ProviderCredentials credentials = credentials("google", request.clientId());
+        ProviderCredentials credentials = credentials("google", request);
         JsonNode token = postForm(
                 "https://oauth2.googleapis.com/token",
                 form("client_id", credentials.clientId(),
@@ -133,19 +141,25 @@ public class OAuthService {
         if (request.clientId() == null || request.clientId().isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "clientId is required");
         }
-        ProviderCredentials credentials = credentials(provider, request.clientId());
+        boolean androidGithub = "github".equals(provider) && ANDROID_CALLBACK.equals(request.redirectUri());
+        ProviderCredentials credentials = credentials(provider, request);
         if (credentials.clientId().isBlank()
                 || credentials.secret().isBlank()) {
             throw new ResponseStatusException(UNAUTHORIZED, provider + " OAuth is not configured on the server");
         }
-        if ("google".equals(provider) && (request.codeVerifier() == null || request.codeVerifier().isBlank())) {
-            throw new ResponseStatusException(BAD_REQUEST, "codeVerifier is required for Google OAuth");
+        if (("google".equals(provider) || androidGithub) && (request.codeVerifier() == null || request.codeVerifier().isBlank())) {
+            throw new ResponseStatusException(BAD_REQUEST, "codeVerifier is required for this OAuth client");
         }
     }
 
-    private ProviderCredentials credentials(String provider, String clientId) {
+    private ProviderCredentials credentials(String provider, LoginRequest request) {
+        String clientId = request.clientId();
         if ("github".equals(provider)) {
-            if (githubClientId.equals(clientId)) {
+            if (ANDROID_CALLBACK.equals(request.redirectUri()) && !githubAndroidClientId.isBlank()) {
+                if (githubAndroidClientId.equals(clientId)) {
+                    return new ProviderCredentials(githubAndroidClientId, githubAndroidClientSecret);
+                }
+            } else if (githubClientId.equals(clientId)) {
                 return new ProviderCredentials(githubClientId, githubClientSecret);
             }
         } else {
