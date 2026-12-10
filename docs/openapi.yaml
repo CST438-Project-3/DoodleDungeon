@@ -527,7 +527,7 @@ paths:
         '404':
           description: No other available player with an active defense matches the request.
         '429':
-          description: The attacker is waiting out a recent loss to this defender.
+          description: The attacker must wait before raiding this friend again after a loss.
 
   /battles/defense:
     get:
@@ -1142,7 +1142,7 @@ components:
         attackerCoins:
           type: integer
           enum: [0, 10]
-          description: The first win per attacker and defender pair each UTC day pays 10 coins.
+          description: Each random battle win pays 10 coins. Friend raids pay 10 coins for the first win against that defender each UTC day.
         defenderCoins:
           type: integer
           enum: [0, 5]
@@ -1151,7 +1151,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: The attacker can challenge this defender again after a two-minute loss cooldown.
+          description: When a friend raid ends in an attacker loss, this is when another raid against that defender becomes available.
         replay:
           type: object
           required: [startingTeams, turns, winner]
