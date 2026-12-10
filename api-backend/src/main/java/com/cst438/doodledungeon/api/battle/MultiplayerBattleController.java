@@ -14,9 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/battles")
 public class MultiplayerBattleController {
     private final MultiplayerBattleService battles;
+    private final LeaderboardService leaderboard;
 
-    public MultiplayerBattleController(MultiplayerBattleService battles) {
+    public MultiplayerBattleController(MultiplayerBattleService battles, LeaderboardService leaderboard) {
         this.battles = battles;
+        this.leaderboard = leaderboard;
     }
 
     @PostMapping
@@ -27,6 +29,11 @@ public class MultiplayerBattleController {
     @GetMapping("/defense")
     public MultiplayerBattleService.DefenseSummary defense(Principal principal) {
         return battles.defenseSummary(userId(principal));
+    }
+
+    @GetMapping("/leaderboard")
+    public LeaderboardService.Leaderboard leaderboard(Principal principal) {
+        return leaderboard.get(userId(principal));
     }
 
     private UUID userId(Principal principal) {
