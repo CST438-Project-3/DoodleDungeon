@@ -74,12 +74,14 @@ describe('App', () => {
     await view.rerender(<App />);
 
     expect(await screen.findByText('Welcome, Test Player!')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Guardians' }));
     expect(getButton('Create guardian')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Rosters' }));
     expect(await screen.findByText('My rosters')).toBeOnTheScreen();
     await fireEvent.press(getButton('DoodleDungeon home'));
-    expect(screen.getByText('Your guardians')).toBeOnTheScreen();
+    expect(getButton('Go to Guardians')).toBeOnTheScreen();
 
+    await fireEvent.press(getButton('Test Player account menu'));
     await fireEvent.press(getButton('Log out'));
     await view.rerender(<App />);
 
@@ -160,9 +162,15 @@ describe('App', () => {
     const view = await render(<App />);
     mockGithubResponse = { type: 'success', params: { code: 'github-code' } };
     await view.rerender(<App />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Go to Guardians' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Create guardian' }));
     expect(screen.getByLabelText('Guardian name')).toBeOnTheScreen();
-    await fireEvent.press(getButton('Back to home'));
+    await fireEvent.changeText(screen.getByLabelText('Guardian name'), 'Draft guardian');
+    await fireEvent.press(getButton('DoodleDungeon home'));
+    expect(screen.queryByRole('header', { name: 'Create a guardian' })).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Guardians' }));
+    expect(screen.getByLabelText('Guardian name')).toHaveDisplayValue('Draft guardian');
+    await fireEvent.press(getButton('Back to guardians'));
     expect(screen.getByText('Your guardians')).toBeOnTheScreen();
   });
 

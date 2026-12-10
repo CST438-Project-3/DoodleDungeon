@@ -16,6 +16,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -103,6 +104,35 @@ class ShopIntegrationTest {
         mockMvc.perform(post("/api/shop/items/moss-frame/equip")
                         .principal(() -> USER_ID.toString()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void gearInDifferentSlotsStaysEquippedAndBrushesUnlockAtPurchase() throws Exception {
+        jdbcTemplate.update("UPDATE app_users SET coin_balance = 200 WHERE id = ?", USER_ID);
+        shopAction("moss-frame", "purchase").andExpect(status().isOk());
+        shopAction("tide-frame", "purchase").andExpect(status().isOk());
+        shopAction("ghost-avatar", "purchase").andExpect(status().isOk());
+        shopAction("dungeon-palette", "purchase").andExpect(status().isOk());
+
+        shopAction("moss-frame", "equip").andExpect(status().isOk());
+        shopAction("ghost-avatar", "equip").andExpect(status().isOk());
+        shopAction("tide-frame", "equip").andExpect(status().isOk());
+        shopAction("dungeon-palette", "equip").andExpect(status().isBadRequest());
+        assertEquals(java.util.List.of("ghost-avatar", "tide-frame"), equippedIds());
+
+        shopAction("ghost-avatar", "unequip").andExpect(status().isOk());
+        assertEquals(java.util.List.of("tide-frame"), equippedIds());
+        shopAction("ghost-avatar", "equip").andExpect(status().isOk());
+    }
+
+    private java.util.List<String> equippedIds() {
+        return jdbcTemplate.queryForList("""
+                SELECT item_id FROM user_shop_items WHERE user_id = ? AND equipped ORDER BY item_id
+                """, String.class, USER_ID);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions shopAction(String id, String action) throws Exception {
+        return mockMvc.perform(post("/api/shop/items/" + id + "/" + action).principal(() -> USER_ID.toString()));
     }
 
     private org.springframework.test.web.servlet.ResultActions reward(UUID battleId) throws Exception {

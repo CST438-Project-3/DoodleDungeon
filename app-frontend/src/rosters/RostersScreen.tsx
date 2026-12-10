@@ -4,6 +4,8 @@ import {
 } from 'react-native';
 import { GuardianArtwork } from '../guardians/GuardianDrawing';
 import type { DrawingStroke } from '../guardians/guardian';
+import { CosmeticMark } from '../shop/ShopArt';
+import type { ShopItem } from '../shop/shopApi';
 import {
   type Roster, type RosterClient, type RosterPurpose, type RosterGuardian,
   RosterRequestError, rosterClient,
@@ -18,6 +20,8 @@ interface Props {
   onClose?: () => void;
   onSessionExpired?: () => void;
   client?: RosterClient;
+  initialPurpose?: RosterPurpose;
+  backdrop?: ShopItem;
 }
 
 const purposes = { attacking: 'Attacking', defending: 'Defending' } as const;
@@ -25,7 +29,7 @@ const positions = ['Front', 'Middle', 'Back'] as const;
 const rosterPurposes = ['attacking', 'defending'] as const;
 
 export default function RostersScreen({
-  token, guardians = [], onClose, onSessionExpired, client = rosterClient,
+  token, guardians = [], onClose, onSessionExpired, client = rosterClient, initialPurpose = 'attacking', backdrop,
 }: Props) {
   if (!token?.trim()) {
     return <View style={styles.page}>
@@ -36,18 +40,20 @@ export default function RostersScreen({
   }
 
   return <SignedInRosters key={token} token={token} guardians={guardians} client={client}
-    onClose={onClose} onSessionExpired={onSessionExpired} />;
+    onClose={onClose} onSessionExpired={onSessionExpired} initialPurpose={initialPurpose} backdrop={backdrop} />;
 }
 
-function SignedInRosters({ token, guardians, client, onClose, onSessionExpired }: {
+function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, initialPurpose, backdrop }: {
   token: string;
   guardians: RosterGuardian[];
   client: RosterClient;
   onClose?: () => void;
   onSessionExpired?: () => void;
+  initialPurpose: RosterPurpose;
+  backdrop?: ShopItem;
 }) {
   const [rosters, setRosters] = useState<Roster[]>([]);
-  const [purpose, setPurpose] = useState<RosterPurpose>('attacking');
+  const [purpose, setPurpose] = useState<RosterPurpose>(initialPurpose);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [search, setSearch] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -233,9 +239,10 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired }
         <Text style={styles.muted}>Choose up to three guardians to build one.</Text>
       </View>}
       {visibleRosters.map((roster, index) => (
-        <View key={roster.rosterId} style={styles.teamCard}>
+        <View key={roster.rosterId} style={[styles.teamCard, backdrop && { backgroundColor: backdrop.frameColor }]}>
           <View style={styles.titleRow}>
             <Text accessibilityRole="header" style={styles.cardTitle}>Roster {index + 1}</Text>
+            {backdrop && <CosmeticMark mark={backdrop.mark} color="#263a35" size={28} />}
             <Text style={styles.muted}>
               {roster.activeDefense ? 'Active defense · ' : ''}{roster.members.length} / 3 guardians
             </Text>

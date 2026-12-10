@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Button,
-    Image,
     ScrollView,
     StyleSheet,
     Text,
@@ -10,6 +9,8 @@ import {
     View,
 } from 'react-native';
 import { ApiError } from '../api';
+import { PlayerAvatar } from '../shop/ShopArt';
+import type { ShopState } from '../shop/shopApi';
 import {
     deleteMyAccount,
     getMyProfile,
@@ -23,6 +24,7 @@ type Props = {
     onSessionExpired: () => void;
     onAccountDeleted: () => void;
     onProfileUpdated: (profile: UserProfile) => void;
+    shop?: ShopState | null;
 };
 
 export default function UserSettingsScreen({
@@ -31,6 +33,7 @@ export default function UserSettingsScreen({
                                               onSessionExpired,
                                               onAccountDeleted,
                                               onProfileUpdated,
+                                              shop,
                                           }: Props) {
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [displayName, setDisplayName] = useState('');
@@ -144,9 +147,8 @@ export default function UserSettingsScreen({
 
     {!loading && profile && (
         <View style={styles.content}>
-            {profile.avatarUrl ? (
-                    <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
-    ) : null}
+            <PlayerAvatar name={profile.displayName || profile.email || 'Player'} uri={profile.avatarUrl}
+                shop={shop} size={80} label="Profile picture" />
 
         <Text style={styles.label}>Email</Text>
             <Text style={styles.value}>{profile.email || 'No email available'}</Text>
@@ -236,11 +238,6 @@ export default function UserSettingsScreen({
                 gap: 12,
                 maxWidth: 520,
                 width: '100%',
-            },
-            avatar: {
-                width: 80,
-                height: 80,
-                borderRadius: 40,
             },
             label: {
                 color: '#52615a',

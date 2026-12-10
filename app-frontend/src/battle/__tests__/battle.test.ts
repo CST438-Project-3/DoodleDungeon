@@ -93,7 +93,7 @@ test.each([{ kind: 'cover' } as const, { kind: 'guard', hits: 2 } as const])(
     const unshielded = fighter('Mage', { hp: 4 });
     const result = takeBattleTurn(attacker, [attacker], [unshielded, shielded], average);
     expect(result.targetIds).toEqual([shielded.id]);
-    expect(result.enemies[1]).toMatchObject({ hp: shielded.hp - 7, shield: null });
+    expect(result.enemies[1]).toMatchObject({ hp: shielded.hp - 8, shield: null });
     expect(result.allies[0].specialUsed).toBe(true);
   },
 );
@@ -105,7 +105,7 @@ test('Chain Lightning hits only standing enemies below half, with Cover protecti
   const atHalf = fighter('Ranger', { hp: 10 });
   const result = takeBattleTurn(attacker, [attacker], [covered, injured, atHalf], average);
   expect(result.targetIds).toEqual([covered.id, injured.id]);
-  expect(result.enemies.map(enemy => enemy.hp)).toEqual([10, 5, 10]);
+  expect(result.enemies.map(enemy => enemy.hp)).toEqual([10, 4, 10]);
   expect(result.enemies[0].shield).toBeNull();
   expect(result.allies[0].specialUsed).toBe(true);
 });

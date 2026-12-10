@@ -466,6 +466,50 @@ paths:
         '404':
           description: The user's profile was not found.
 
+  /battles:
+    post:
+      summary: Resolve a friend or random battle and save its rewards
+      description: Reusing the same request ID returns the original result without another payout.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MultiplayerBattleRequest'
+      responses:
+        '200':
+          description: Resolved match, ordered replay, and rewards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MultiplayerMatch'
+        '400':
+          description: Missing or invalid request ID, friend code, or owned attacking roster.
+        '401':
+          description: Sign-in required.
+        '404':
+          description: No other available player with an active defense matches the request.
+        '429':
+          description: The attacker is waiting out a recent loss to this defender.
+
+  /battles/defense:
+    get:
+      operationId: getDefenseSummary
+      summary: Get the current user's active defense team and its earnings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The active lineup, when it was activated, and its earned coins.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefenseSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /shop:
     get:
       operationId: getShop
@@ -522,7 +566,6 @@ paths:
           required: true
           schema:
             type: string
-            enum: [moss-frame, ember-frame, arcane-frame]
       responses:
         '200':
           description: The updated balance and inventory.
@@ -541,7 +584,7 @@ paths:
     post:
       operationId: equipShopItem
       tags: [Shop]
-      summary: Equip an owned guardian frame
+      summary: Equip an owned cosmetic in its slot
       security:
         - bearerAuth: []
       parameters:
@@ -550,10 +593,36 @@ paths:
           required: true
           schema:
             type: string
-            enum: [moss-frame, ember-frame, arcane-frame]
       responses:
         '200':
-          description: The updated inventory, with the selected frame equipped.
+          description: The updated inventory, with the selected cosmetic equipped in its slot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopState'
+        '400':
+          description: This item unlocks at purchase and does not need to be equipped.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The item does not exist or is not owned by the user.
+
+  /shop/items/{itemId}/unequip:
+    post:
+      operationId: unequipShopItem
+      tags: [Shop]
+      summary: Remove an equipped cosmetic without selling it
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The updated inventory.
           content:
             application/json:
               schema:
@@ -982,6 +1051,177 @@ components:
         artUrl:
           type: string
 
+    MultiplayerBattleRequest:
+      type: object
+      required: [requestId, rosterId]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        rosterId:
+          type: string
+          format: uuid
+        friendCode:
+          type: string
+          pattern: '^[0-9]{4}$'
+          description: Omit to select a random available defender.
+
+    MultiplayerMatch:
+      type: object
+      required: [attacker, defender, replay, attackerCoins, defenderCoins, rematchAt]
+      properties:
+        attacker:
+          $ref: '#/components/schemas/BattlePlayer'
+        defender:
+          $ref: '#/components/schemas/BattlePlayer'
+        attackerCoins:
+          type: integer
+          enum: [0, 10]
+          description: The first win per attacker and defender pair each UTC day pays 10 coins.
+        defenderCoins:
+          type: integer
+          enum: [0, 5]
+          description: The defender receives 5 coins for a win.
+        rematchAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: The attacker can challenge this defender again after a two-minute loss cooldown.
+        replay:
+          type: object
+          required: [startingTeams, turns, winner]
+          properties:
+            startingTeams:
+              $ref: '#/components/schemas/BattleTeams'
+            winner:
+              type: string
+              enum: [attackers, defenders, draw]
+            turns:
+              type: array
+              items:
+                $ref: '#/components/schemas/MultiplayerBattleTurn'
+
+    BattlePlayer:
+      type: object
+      required: [displayName, avatarUrl, members]
+      properties:
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/RosterGuardian'
+
+    BattleTeams:
+      type: object
+      required: [attackers, defenders]
+      properties:
+        attackers:
+          type: array
+          items:
+            $ref: '#/components/schemas/BattleFighter'
+        defenders:
+          type: array
+          items:
+            $ref: '#/components/schemas/BattleFighter'
+
+    BattleFighter:
+      type: object
+      required: [id, name, guardianClass, hp, shield, specialUsed, guardUsed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        guardianClass:
+          type: string
+          enum: [Warrior, Brawler, Ranger, Mage]
+        hp:
+          type: integer
+          minimum: 0
+        shield:
+          type: object
+          nullable: true
+          required: [kind, hits]
+          properties:
+            kind:
+              type: string
+              enum: [cover, guard]
+            hits:
+              type: integer
+              nullable: true
+        specialUsed:
+          type: boolean
+        guardUsed:
+          type: boolean
+
+    MultiplayerBattleTurn:
+      type: object
+      required: [team, actorId, targetTeam, targetIds, hits, intent, text, teams]
+      properties:
+        team:
+          type: string
+          enum: [attackers, defenders]
+        actorId:
+          type: string
+          format: uuid
+        targetTeam:
+          type: string
+          enum: [attackers, defenders]
+        targetIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        hits:
+          type: array
+          items:
+            type: object
+            required: [targetId, targetName, damage, blocked, defeated]
+            properties:
+              targetId:
+                type: string
+                format: uuid
+              targetName:
+                type: string
+              damage:
+                type: integer
+              blocked:
+                type: integer
+              defeated:
+                type: boolean
+        intent:
+          type: string
+        text:
+          type: string
+        teams:
+          $ref: '#/components/schemas/BattleTeams'
+
+    DefenseSummary:
+      type: object
+      required: [members, since, coinsEarned]
+      properties:
+        members:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/RosterGuardian'
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the current defense was activated, if recorded.
+        coinsEarned:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Coins earned from defense wins during the current assignment.
+
     ShopState:
       type: object
       required: [coinBalance, items]
@@ -996,7 +1236,7 @@ components:
 
     ShopItem:
       type: object
-      required: [id, name, description, price, frameColor, owned, equipped]
+      required: [id, name, description, price, frameColor, owned, equipped, slot, mark]
       properties:
         id:
           type: string
@@ -1014,6 +1254,13 @@ components:
           type: boolean
         equipped:
           type: boolean
+        slot:
+          type: string
+          enum: [guardian-frame, flair-warrior, flair-brawler, flair-ranger, flair-mage, avatar, avatar-border, palette, roster-backdrop]
+        mark:
+          type: string
+          nullable: true
+          description: Artwork identifier for an avatar or roster backdrop.
 
     BattleRewardRequest:
       type: object
