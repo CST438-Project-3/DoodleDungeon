@@ -41,7 +41,8 @@ public class GuardianService {
     @Transactional
     public Guardian create(UUID owner, CreateGuardian request) {
         requireUser(owner);
-        validate(request);
+        validateIdentity(request);
+        validateDrawing(request.strokes());
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO guardians (id, owner_user_id, name, class_name, art_url, art_strokes)
@@ -51,22 +52,49 @@ public class GuardianService {
         return get(owner, id);
     }
 
+    @Transactional
+    public Guardian update(UUID owner, UUID id, CreateGuardian request) {
+        requireUser(owner);
+        validateIdentity(request);
+        String name = request.name().trim();
+        String guardianClass = request.guardianClass();
+        int changed;
+        if (request.strokes() == null) {
+            changed = jdbc.update("""
+                    UPDATE guardians SET name = ?, class_name = ?, updated_at = now()
+                    WHERE id = ? AND owner_user_id = ?
+                    """, name, guardianClass, id, owner);
+        } else {
+            validateDrawing(request.strokes());
+            changed = jdbc.update("""
+                    UPDATE guardians SET name = ?, class_name = ?, art_url = ?, art_strokes = ?::jsonb, updated_at = now()
+                    WHERE id = ? AND owner_user_id = ?
+                    """, name, guardianClass, svgDataUrl(request.strokes()), json.writeValueAsString(request.strokes()),
+                    id, owner);
+        }
+        if (changed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Guardian not found");
+        return get(owner, id);
+    }
+
     private void requireUser(UUID owner) {
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM app_users WHERE id = ?)", Boolean.class, owner))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         }
     }
 
-    private void validate(CreateGuardian request) {
-        if (request.name() == null || request.name().isBlank() || request.name().trim().length() > 150) {
+    private void validateIdentity(CreateGuardian request) {
+        if (request == null || request.name() == null || request.name().isBlank() || request.name().trim().length() > 150) {
             badRequest("Enter a guardian name of 1 to 150 characters.");
         }
         if (request.guardianClass() == null || !CLASSES.contains(request.guardianClass())) badRequest("Choose a valid class.");
-        if (request.strokes() == null || request.strokes().isEmpty() || request.strokes().size() > 500) {
+    }
+
+    private void validateDrawing(List<Stroke> strokes) {
+        if (strokes == null || strokes.isEmpty() || strokes.size() > 500) {
             badRequest("Draw some guardian art (up to 500 strokes).");
         }
         int points = 0;
-        for (Stroke stroke : request.strokes()) {
+        for (Stroke stroke : strokes) {
             if (stroke == null || stroke.color() == null || !stroke.color().matches("#[0-9a-fA-F]{6}")
                     || stroke.points() == null || stroke.points().isEmpty()) badRequest("Invalid drawing stroke.");
             points += stroke.points().size();

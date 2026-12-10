@@ -23,6 +23,22 @@ export type DefenseSummary = {
   coinsEarned: number;
 };
 
+export type LeaderboardEntry = {
+  rank: number;
+  displayName: string;
+  wins: number;
+  you: boolean;
+};
+
+export type Leaderboard = {
+  leaders: LeaderboardEntry[];
+  standing: LeaderboardEntry | null;
+};
+
+export function getLeaderboard(token: string) {
+  return apiRequest<Leaderboard>('/battles/leaderboard', token);
+}
+
 export function getDefenseSummary(token: string) {
   return apiRequest<DefenseSummary>('/battles/defense', token);
 }

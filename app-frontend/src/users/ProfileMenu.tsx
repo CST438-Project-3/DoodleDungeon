@@ -1,3 +1,4 @@
+import { dungeon } from '../dungeonTheme';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PlayerAvatar } from '../shop/ShopArt';
@@ -84,10 +85,10 @@ export default function ProfileMenu({ name, avatarUrl, shop, onProfile, onLogout
 const styles = StyleSheet.create({
   container: { maxWidth: '100%', position: 'relative' },
   trigger: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#e5ebe5', borderRadius: 24, paddingVertical: 5, paddingLeft: 6, paddingRight: 12 },
-  name: { color: '#263a35', fontSize: 14, fontWeight: '700', maxWidth: 145, flexShrink: 1 },
+    backgroundColor: dungeon.raised, borderRadius: 24, paddingVertical: 5, paddingLeft: 6, paddingRight: 12 },
+  name: { color: dungeon.text, fontSize: 14, fontWeight: '700', maxWidth: 145, flexShrink: 1 },
   dropdown: { position: 'absolute', top: '100%', right: 0, minWidth: 140, paddingTop: 4 },
-  options: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#bac5bc', overflow: 'hidden' },
+  options: { backgroundColor: dungeon.stone, borderRadius: 12, borderWidth: 1, borderColor: dungeon.outline, overflow: 'hidden' },
   option: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' },
-  pressed: { backgroundColor: '#e5ebe5' },
+  pressed: { backgroundColor: dungeon.raised },
 });

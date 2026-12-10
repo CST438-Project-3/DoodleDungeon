@@ -145,6 +145,39 @@ class MultiplayerBattleIntegrationTest {
         assertEquals(5, balance(defender));
     }
 
+    @Test
+    void leaderboardCountsDistinctOpponentDaysAndShowsTheViewersStanding() throws Exception {
+        String path = "/api/battles/leaderboard";
+        String asAttacker = "Bearer " + sessions.issue(attacker.toString());
+        String asDefender = "Bearer " + sessions.issue(defender.toString());
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", asAttacker))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.leaders").isEmpty())
+                .andExpect(jsonPath("$.standing").isEmpty());
+
+        result("attackers");
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        result("defenders");
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        jdbc.update("UPDATE app_users SET display_name = 'private@example.test' WHERE id = ?", defender);
+
+        mvc.perform(get(path).header("Authorization", asDefender))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.leaders.length()").value(2))
+                .andExpect(jsonPath("$.leaders[0].rank").value(1))
+                .andExpect(jsonPath("$.leaders[1].rank").value(1))
+                .andExpect(jsonPath("$.standing.displayName").value("Dungeon player"))
+                .andExpect(jsonPath("$.standing.wins").value(1));
+
+        jdbc.update("UPDATE multiplayer_battles SET reward_day = reward_day - 1, rematch_at = NULL");
+        result("attackers");
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", asAttacker))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.standing.rank").value(1))
+                .andExpect(jsonPath("$.standing.wins").value(2))
+                .andExpect(jsonPath("$.leaders[1].rank").value(2));
+    }
+
     private ResultActions defenseSummary(UUID user) throws Exception {
         return mvc.perform(get("/api/battles/defense")
                 .header("Authorization", "Bearer " + sessions.issue(user.toString())))

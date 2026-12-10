@@ -1,10 +1,11 @@
+import { dungeon } from '../dungeonTheme';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { GuardianArtwork } from '../guardians/GuardianDrawing';
 import type { DrawingStroke } from '../guardians/guardian';
-import { CosmeticMark } from '../shop/ShopArt';
+import { backdropInk, CosmeticMark } from '../shop/ShopArt';
 import type { ShopItem } from '../shop/shopApi';
 import {
   type Roster, type RosterClient, type RosterPurpose, type RosterGuardian,
@@ -85,6 +86,7 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, 
   }, [client, token, reload, onSessionExpired]);
 
   const visibleRosters = rosters.filter(roster => (roster.purpose ?? 'attacking') === purpose);
+  const backdropText = backdrop && { color: backdropInk(backdrop.frameColor) };
   const guardianById = new Map(guardians.map(guardian => [guardian.id, guardian]));
 
   function openDraft(roster?: Roster) {
@@ -181,7 +183,7 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, 
           })}
         </View>
         <TextInput accessibilityLabel="Search guardians" placeholder="Search by name or class"
-          placeholderTextColor="#52655d" value={search} onChangeText={setSearch} style={styles.search} />
+          placeholderTextColor={dungeon.muted} value={search} onChangeText={setSearch} style={styles.search} />
         <ScrollView style={styles.choices} contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled">
           {choices.map(guardian => {
             const index = draft.members.indexOf(guardian.id);
@@ -229,7 +231,7 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, 
         ))}
       </View>
       <Action label={'+ New ' + purpose + ' team'} primary wide disabled={busy} onPress={() => openDraft()} />
-      {loading && <ActivityIndicator accessibilityLabel="Loading rosters" color="#31564a" />}
+      {loading && <ActivityIndicator accessibilityLabel="Loading rosters" color={dungeon.ember} />}
       {error && <View style={styles.notice}>
         <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
         {!deleteId && <Action label="Refresh rosters" onPress={() => setReload(previous => previous + 1)} />}
@@ -241,9 +243,10 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, 
       {visibleRosters.map((roster, index) => (
         <View key={roster.rosterId} style={[styles.teamCard, backdrop && { backgroundColor: backdrop.frameColor }]}>
           <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>Roster {index + 1}</Text>
-            {backdrop && <CosmeticMark mark={backdrop.mark} color="#263a35" size={28} />}
-            <Text style={styles.muted}>
+            <Text accessibilityRole="header"
+              style={[styles.cardTitle, backdropText]}>Roster {index + 1}</Text>
+            {backdrop && <CosmeticMark mark={backdrop.mark} color={backdropText?.color} size={28} />}
+            <Text style={[styles.muted, backdropText]}>
               {roster.activeDefense ? 'Active defense · ' : ''}{roster.members.length} / 3 guardians
             </Text>
           </View>
@@ -260,7 +263,7 @@ function SignedInRosters({ token, guardians, client, onClose, onSessionExpired, 
             })}
           </View>
           {deleteId === roster.rosterId ? <>
-            <Text>Delete this team?</Text>
+            <Text style={[styles.muted, backdropText]}>Delete this team?</Text>
             <View style={styles.actions}>
               <Action label="Cancel deletion" disabled={saving} onPress={() => { setDeleteId(null); setError(null); }} />
               <Action label="Confirm deletion" disabled={saving} onPress={() => { void remove(roster.rosterId); }} />
@@ -313,49 +316,49 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 850, alignSelf: 'center', padding: 20, gap: 14 },
   editor: { flex: 1, minHeight: 0, paddingBottom: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  heading: { color: '#263a35', fontWeight: '800', fontSize: 30 },
-  muted: { color: '#52655d', fontSize: 13 },
-  tabs: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: 16, backgroundColor: '#e4e8de' },
+  heading: { color: dungeon.text, fontFamily: 'Georgia', fontWeight: '700', fontSize: 32 },
+  muted: { color: dungeon.muted, fontSize: 13 },
+  tabs: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: 16, backgroundColor: dungeon.recess },
   tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  tabText: { color: '#31564a', fontWeight: '800', fontSize: 15 },
-  activeTab: { backgroundColor: '#31564a' },
+  tabText: { color: dungeon.ember, fontWeight: '800', fontSize: 15 },
+  activeTab: { backgroundColor: dungeon.red },
   activeText: { color: '#fff' },
-  notice: { borderRadius: 16, backgroundColor: '#fff', padding: 18, gap: 10 },
-  teamCard: { borderRadius: 18, backgroundColor: '#fff', borderColor: '#dbe3d8', borderWidth: 1, padding: 14, gap: 12 },
-  cardTitle: { color: '#263a35', fontSize: 16, fontWeight: '800' },
+  notice: { borderRadius: 16, backgroundColor: dungeon.stone, padding: 18, gap: 10 },
+  teamCard: { borderRadius: 8, backgroundColor: dungeon.stone, borderColor: dungeon.seam, borderWidth: 1, padding: 14, gap: 12 },
+  cardTitle: { color: dungeon.text, fontSize: 16, fontWeight: '800' },
   lineup: { flexDirection: 'row', gap: 8 },
   slot: { flex: 1, minWidth: 0, minHeight: 112, borderRadius: 13, padding: 8, gap: 5, alignItems: 'center',
-    backgroundColor: '#eaeee5', borderWidth: 1, borderStyle: 'dashed', borderColor: '#82978b' },
-  filledSlot: { backgroundColor: '#e2eee3', borderStyle: 'solid', borderColor: '#70a287' },
+    backgroundColor: dungeon.raised, borderWidth: 1, borderStyle: 'dashed', borderColor: dungeon.outline },
+  filledSlot: { backgroundColor: dungeon.selected, borderStyle: 'solid', borderColor: dungeon.ember },
   teamSlot: { flex: 1, minWidth: 0, minHeight: 95, alignItems: 'center', gap: 4, borderRadius: 12,
-    padding: 7, backgroundColor: '#f0f3eb' },
-  position: { color: '#31564a', fontSize: 12, fontWeight: '800' },
-  slotName: { maxWidth: '100%', color: '#263a35', fontSize: 13, fontWeight: '700' },
-  emptySlot: { color: '#607d70', fontSize: 26, marginTop: 10 },
+    padding: 7, backgroundColor: dungeon.recess },
+  position: { color: dungeon.ember, fontSize: 12, fontWeight: '800' },
+  slotName: { maxWidth: '100%', color: dungeon.text, fontSize: 13, fontWeight: '700' },
+  emptySlot: { color: dungeon.ember, fontSize: 26, marginTop: 10 },
   remove: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, borderRadius: 16,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7faf5' },
-  removeText: { fontSize: 22, color: '#31564a', lineHeight: 27 },
-  search: { paddingHorizontal: 14, minHeight: 46, backgroundColor: '#fff', borderRadius: 12,
-    borderWidth: 1, borderColor: '#bbc9bd', color: '#263a35' },
+    alignItems: 'center', justifyContent: 'center', backgroundColor: dungeon.recess },
+  removeText: { fontSize: 22, color: dungeon.ember, lineHeight: 27 },
+  search: { paddingHorizontal: 14, minHeight: 46, backgroundColor: dungeon.stone, borderRadius: 12,
+    borderWidth: 1, borderColor: dungeon.outline, color: dungeon.text },
   choices: { flex: 1, minHeight: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', paddingBottom: 8 },
   choice: { flexBasis: '30%', flexGrow: 1, maxWidth: '32%', minHeight: 151, alignItems: 'center',
-    borderRadius: 13, borderWidth: 2, borderColor: '#e2e8dd', backgroundColor: '#fff', padding: 9, gap: 3 },
-  selectedChoice: { borderColor: '#4b8666', backgroundColor: '#e1eee0' },
-  choicePosition: { color: '#31564a', fontSize: 12, fontWeight: '800' },
-  portrait: { width: 50, height: 50, borderRadius: 10, overflow: 'hidden', backgroundColor: '#dfe8da',
+    borderRadius: 13, borderWidth: 2, borderColor: dungeon.seam, backgroundColor: dungeon.stone, padding: 9, gap: 3 },
+  selectedChoice: { borderColor: dungeon.ember, backgroundColor: dungeon.selected },
+  choicePosition: { color: dungeon.ember, fontSize: 12, fontWeight: '800' },
+  portrait: { width: 50, height: 50, borderRadius: 10, overflow: 'hidden', backgroundColor: dungeon.raised,
     alignItems: 'center', justifyContent: 'center' },
   largePortrait: { width: 72, height: 72 },
   image: { width: '100%', height: '100%' },
-  initial: { color: '#31564a', fontSize: 22, fontWeight: '800' },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 9, borderTopWidth: 1, borderColor: '#d5ded3' },
+  initial: { color: dungeon.ember, fontSize: 22, fontWeight: '800' },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 9, borderTopWidth: 1, borderColor: dungeon.seam },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14,
-    borderRadius: 12, backgroundColor: '#e5ebe1', alignSelf: 'flex-start' },
-  buttonText: { color: '#31564a', fontSize: 14, fontWeight: '800' },
-  primary: { backgroundColor: '#31564a' },
+    borderRadius: 12, backgroundColor: dungeon.raised, alignSelf: 'flex-start' },
+  buttonText: { color: dungeon.ember, fontSize: 14, fontWeight: '800' },
+  primary: { backgroundColor: dungeon.red },
   wide: { alignSelf: 'stretch', minHeight: 52 },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
-  error: { color: '#982a25' },
+  error: { color: dungeon.error },
 });

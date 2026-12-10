@@ -1,3 +1,4 @@
+import { dungeon } from './dungeonTheme';
 import { ActivityIndicator, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { GUARDIAN_CLASSES } from './guardians/guardian';
@@ -23,11 +24,11 @@ export default function HomeDashboard({ name, guardians, loading, error, onRetry
       <View style={styles.content}>
         <Text accessibilityRole="header" style={styles.title}>Welcome, {name}!</Text>
         {loading ? (
-          <ActivityIndicator accessibilityLabel="Loading guardians" />
+          <ActivityIndicator color={dungeon.ember} accessibilityLabel="Loading guardians" />
         ) : error ? (
           <View style={styles.message}>
             <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-            <Button title="Retry" onPress={onRetry} />
+            <Button color={dungeon.red} title="Retry" onPress={onRetry} />
           </View>
         ) : latest ? (
           <>
@@ -60,7 +61,7 @@ export default function HomeDashboard({ name, guardians, loading, error, onRetry
         ) : (
           <View style={styles.welcome}>
             <Text style={styles.label}>Draw your first guardian, then build a team and take it into battle.</Text>
-            <Button title="Go to Guardians" color="#315d4e" onPress={onOpenGuardians} />
+            <Button title="Go to Guardians" color={dungeon.red} onPress={onOpenGuardians} />
           </View>
         )}
       </View>
@@ -71,16 +72,17 @@ export default function HomeDashboard({ name, guardians, loading, error, onRetry
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   content: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 },
-  title: { fontSize: 32, fontWeight: '800', color: '#263a35', textAlign: 'center' },
+  title: { fontSize: 34, fontFamily: 'Georgia', fontWeight: '700', color: dungeon.text, textAlign: 'center' },
   welcome: { alignItems: 'center', gap: 16, paddingHorizontal: 10 },
   overview: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: { padding: 18, borderRadius: 14, backgroundColor: '#fff', gap: 6 },
+  card: { padding: 18, borderRadius: 8, backgroundColor: dungeon.stone, gap: 6,
+    borderColor: dungeon.seam, borderWidth: 1 },
   overviewCard: { flexGrow: 1, flexBasis: 170 },
-  heading: { color: '#263a35', fontSize: 18, fontWeight: '700' },
-  value: { color: '#263a35', fontSize: 23, fontWeight: '800' },
-  label: { color: '#52615a', fontSize: 15, lineHeight: 22 },
+  heading: { color: dungeon.text, fontSize: 18, fontWeight: '700' },
+  value: { color: dungeon.text, fontSize: 23, fontWeight: '800' },
+  label: { color: dungeon.muted, fontSize: 15, lineHeight: 22 },
   classes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  classCount: { flex: 1, minWidth: 85, padding: 10, borderRadius: 8, backgroundColor: '#edf2ed' },
+  classCount: { flex: 1, minWidth: 85, padding: 10, borderRadius: 8, backgroundColor: dungeon.recess },
   message: { alignItems: 'center', gap: 8 },
-  error: { color: '#b3261e' },
+  error: { color: dungeon.error },
 });

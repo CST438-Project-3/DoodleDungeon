@@ -1,0 +1,17 @@
+export const dungeon = {
+  floor: '#4a484d',
+  stone: '#282325',
+  raised: '#352e30',
+  recess: '#211c1e',
+  selected: '#49282a',
+  seam: '#55474a',
+  outline: '#847276',
+  text: '#f7e9dd',
+  muted: '#cdbbb5',
+  ember: '#ffad86',
+  red: '#9d382f',
+  gold: '#f2bd70',
+  error: '#ffaba1',
+  success: '#b6d5ad',
+  paper: '#ffffff',
+};

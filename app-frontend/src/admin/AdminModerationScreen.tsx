@@ -1,3 +1,4 @@
+import { dungeon } from '../dungeonTheme';
 import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -163,11 +164,11 @@ export default function AdminModerationScreen({
                         Review guardians and user accounts.
                     </Text>
                 </View>
-                <Button title="Back" onPress={onClose} />
+                <Button color={dungeon.red} title="Back" onPress={onClose} />
             </View>
 
             {loading ? (
-                <ActivityIndicator accessibilityLabel="Loading moderation data" />
+                <ActivityIndicator color={dungeon.ember} accessibilityLabel="Loading moderation data" />
             ) : null}
 
             {error ? (
@@ -175,7 +176,7 @@ export default function AdminModerationScreen({
                     <Text accessibilityRole="alert" style={styles.error}>
                         {error}
                     </Text>
-                    <Button title="Retry" onPress={() => void refresh()} />
+                    <Button color={dungeon.red} title="Retry" onPress={() => void refresh()} />
                 </View>
             ) : null}
 
@@ -226,11 +227,11 @@ export default function AdminModerationScreen({
                                             ? 'Removing...'
                                             : 'Confirm removal'
                                     }
-                                    color="#b3261e"
+                                    color={dungeon.red}
                                     disabled={deletionInProgress}
                                     onPress={() => void removeGuardian(guardian.id)}
                                 />
-                                <Button
+                                <Button color={dungeon.red}
                                     title="Cancel"
                                     disabled={deletionInProgress}
                                     onPress={() =>
@@ -241,7 +242,7 @@ export default function AdminModerationScreen({
                         ) : (
                             <Button
                                 title="Remove guardian"
-                                color="#b3261e"
+                                color={dungeon.red}
                                 disabled={deletionInProgress}
                                 onPress={() =>
                                     setConfirmingDeleteGuardianId(guardian.id)
@@ -287,11 +288,11 @@ export default function AdminModerationScreen({
                                             ? 'Deleting...'
                                             : 'Confirm account deletion'
                                     }
-                                    color="#b3261e"
+                                    color={dungeon.red}
                                     disabled={deletionInProgress}
                                     onPress={() => void removeUser(user.id)}
                                 />
-                                <Button
+                                <Button color={dungeon.red}
                                     title="Cancel"
                                     disabled={deletionInProgress}
                                     onPress={() =>
@@ -302,7 +303,7 @@ export default function AdminModerationScreen({
                         ) : (
                             <Button
                                 title="Delete user account"
-                                color="#b3261e"
+                                color={dungeon.red}
                                 disabled={deletionInProgress}
                                 onPress={() =>
                                     setConfirmingDeleteUserId(user.id)
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         padding: 24,
         gap: 16,
-        backgroundColor: '#f4f1eb',
+        backgroundColor: dungeon.floor,
     },
     header: {
         flexDirection: 'row',
@@ -335,17 +336,17 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 26,
         fontWeight: '800',
-        color: '#263a35',
+        color: dungeon.text,
     },
     subtitle: {
         fontSize: 15,
-        color: '#52615a',
+        color: dungeon.muted,
         lineHeight: 22,
     },
     sectionTitle: {
         fontSize: 21,
         fontWeight: '700',
-        color: '#263a35',
+        color: dungeon.text,
         marginTop: 8,
     },
     cards: {
@@ -358,41 +359,41 @@ const styles = StyleSheet.create({
         padding: 12,
         gap: 8,
         borderRadius: 12,
-        backgroundColor: '#ffffff',
+        backgroundColor: dungeon.stone,
     },
     art: {
         width: '100%',
         aspectRatio: 1,
-        backgroundColor: '#ffffff',
+        backgroundColor: dungeon.stone,
     },
     cardTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#263a35',
+        color: dungeon.text,
     },
     detail: {
-        color: '#52615a',
+        color: dungeon.muted,
     },
     message: {
         alignItems: 'flex-start',
         gap: 8,
     },
     error: {
-        color: '#b3261e',
+        color: dungeon.error,
     },
     notice: {
-        color: '#276749',
+        color: dungeon.success,
     },
     empty: {
         paddingVertical: 24,
-        color: '#52615a',
+        color: dungeon.muted,
     },
     confirmation: {
         gap: 8,
         paddingTop: 8,
     },
     confirmationText: {
-        color: '#7d1a14',
+        color: dungeon.error,
         lineHeight: 22,
     },
 });

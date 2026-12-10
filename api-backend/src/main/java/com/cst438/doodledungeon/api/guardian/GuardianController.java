@@ -33,6 +33,11 @@ public class GuardianController {
         return service.get(UUID.fromString(principal.getName()), id);
     }
 
+    @PatchMapping("/{id}")
+    public Guardian update(Principal principal, @PathVariable UUID id, @RequestBody CreateGuardian request) {
+        return service.update(UUID.fromString(principal.getName()), id, request);
+    }
+
     public record Point(Double x, Double y) {}
     public record Stroke(String color, List<Point> points) {}
     public record CreateGuardian(String name, String guardianClass, List<Stroke> strokes) {}

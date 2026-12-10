@@ -1,9 +1,12 @@
+import { dungeon } from './src/dungeonTheme';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Platform, StyleSheet, Text, View } from 'react-native';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { clearSession, loadSession, saveSession } from './sessionStorage';
 import HomeScreen from './src/HomeScreen';
+import DoodleDungeonLogo from './src/DoodleDungeonLogo';
+import DungeonWall from './src/DungeonWall';
 import { apiRequest, ApiError } from './src/api';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -184,7 +187,7 @@ export default function App() {
   };
 
   if (isLoadingSession) {
-    return <View style={styles.container}><Text>Loading session...</Text></View>;
+    return <View style={styles.container}><Text style={styles.subtitle}>Loading session...</Text></View>;
   }
 
   if (session) return <HomeScreen token={session.token}
@@ -194,14 +197,15 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <Text accessibilityRole="header" style={styles.title}>DoodleDungeon</Text>
+      <DungeonWall />
+      <DoodleDungeonLogo />
       <Text style={styles.subtitle}>Sign in to build your guardian collection.</Text>
-      <Button title="Login with GitHub" disabled={!githubRequest || !githubClientId || isSigningIn || isLoggingOut} onPress={() => {
+      <Button color={dungeon.red} title="Login with GitHub" disabled={!githubRequest || !githubClientId || isSigningIn || isLoggingOut} onPress={() => {
         setError(null);
         void githubPromptAsync().catch(() => setError('Unable to open GitHub login.'));
       }} />
       <View style={styles.spacer} />
-      <Button title="Login with Google" disabled={!googleRequest || isSigningIn || isLoggingOut} onPress={() => {
+      <Button color={dungeon.red} title="Login with Google" disabled={!googleRequest || isSigningIn || isLoggingOut} onPress={() => {
         setError(null);
         if (!googleClientId) {
           setError('Google sign-in is not configured for this platform yet.');
@@ -209,7 +213,7 @@ export default function App() {
         }
         void googlePromptAsync().catch(() => setError('Unable to open Google login.'));
       }} />
-      {isSigningIn && <Text>Signing in...</Text>}
+      {isSigningIn && <Text style={styles.subtitle}>Signing in...</Text>}
       {!githubClientId && !googleClientId && <Text style={styles.subtitle}>Set your OAuth client IDs in app-frontend/.env to enable sign-in.</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </View>
@@ -217,9 +221,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#ffffff' },
-  title: { fontSize: 32, fontWeight: '800', color: '#263a35', marginBottom: 8 },
-  subtitle: { color: '#52615a', marginBottom: 20, textAlign: 'center' },
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: dungeon.floor },
+  subtitle: { color: dungeon.muted, marginTop: 8, marginBottom: 20, textAlign: 'center' },
   spacer: { height: 16 },
-  error: { marginTop: 16, color: '#b3261e' },
+  error: { marginTop: 16, color: dungeon.error },
 });

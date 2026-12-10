@@ -1,9 +1,10 @@
+import { dungeon } from '../dungeonTheme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api';
 import { ClassSymbol } from '../guardians/classInfo';
 import { GUARDIAN_CLASSES } from '../guardians/guardian';
-import { CosmeticMark } from './ShopArt';
+import { backdropInk, CosmeticMark } from './ShopArt';
 import { TREASURE_INKS } from './cosmetics';
 import { equipShopItem, getShopState, purchaseShopItem, unequipShopItem,
   type ShopItem, type ShopState } from './shopApi';
@@ -40,14 +41,14 @@ function ItemPreview({ item }: { item: ShopItem }) {
   </View>;
   if (item.slot === 'avatar-border') return <View style={styles.preview}>
     <View style={[styles.avatarPreview, styles.outline, { borderColor: item.frameColor }]}>
-      <CosmeticMark mark="ghost" color="#263a35" size={48} />
+      <CosmeticMark mark="ghost" color={dungeon.text} size={48} />
     </View>
   </View>;
   if (item.slot === 'roster-backdrop') return <View style={[styles.preview, { backgroundColor: item.frameColor }]}>
-    <CosmeticMark mark={item.mark} color="#263a35" size={60} />
+    <CosmeticMark mark={item.mark} color={backdropInk(item.frameColor)} size={60} />
   </View>;
   return <View style={[styles.preview, styles.outline, { borderColor: item.frameColor }]}>
-    <CosmeticMark mark="moth" color="#263a35" size={58} />
+    <CosmeticMark mark="moth" color={dungeon.ember} size={58} />
   </View>;
 }
 
@@ -129,7 +130,7 @@ export default function ShopScreen({ token, onSessionExpired, onStateChange }: P
         ))}
       </View>
 
-      {loading && <ActivityIndicator accessibilityLabel="Loading shop" />}
+      {loading && <ActivityIndicator color={dungeon.ember} accessibilityLabel="Loading shop" />}
       {error && <View style={styles.message}>
         <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
         <Pressable accessibilityRole="button" onPress={() => void loadShop()} style={styles.button}>
@@ -168,38 +169,38 @@ export default function ShopScreen({ token, onSessionExpired, onStateChange }: P
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f4f1eb' },
+  page: { flex: 1 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 950, padding: 24, gap: 18 },
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  title: { color: '#263a35', fontSize: 30, fontWeight: '800' },
-  subtitle: { color: '#52615a', lineHeight: 22 },
+  title: { color: dungeon.text, fontFamily: 'Georgia', fontSize: 32, fontWeight: '700' },
+  subtitle: { color: dungeon.muted, lineHeight: 22 },
   balance: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#fff2c2' },
-  coinIcon: { color: '#9b6b06', fontSize: 20, fontWeight: '800' },
-  balanceText: { color: '#6f4a00', fontSize: 16, fontWeight: '800' },
+    paddingHorizontal: 14, borderRadius: 8, backgroundColor: dungeon.recess, borderWidth: 1, borderColor: dungeon.outline },
+  coinIcon: { color: dungeon.gold, fontSize: 20, fontWeight: '800' },
+  balanceText: { color: dungeon.gold, fontSize: 16, fontWeight: '800' },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  category: { backgroundColor: '#e5ebe5', borderRadius: 8, paddingHorizontal: 14,
+  category: { backgroundColor: dungeon.raised, borderRadius: 8, paddingHorizontal: 14,
     minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   items: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  card: { width: 220, maxWidth: '100%', backgroundColor: '#fff', padding: 16,
-    borderRadius: 12, gap: 9 },
-  preview: { height: 102, borderRadius: 14, backgroundColor: '#edf2ec',
+  card: { width: 220, maxWidth: '100%', backgroundColor: dungeon.stone, padding: 16,
+    borderRadius: 8, borderWidth: 1, borderColor: dungeon.seam, gap: 9 },
+  preview: { height: 102, borderRadius: 14, backgroundColor: dungeon.raised,
     alignItems: 'center', justifyContent: 'center' },
   outline: { borderWidth: 5 },
-  avatarPreview: { width: 74, height: 74, borderRadius: 37, backgroundColor: '#fff',
+  avatarPreview: { width: 74, height: 74, borderRadius: 37, backgroundColor: dungeon.stone,
     alignItems: 'center', justifyContent: 'center' },
   inkPreview: { flexDirection: 'row', gap: 8 },
   swatch: { width: 33, height: 33, borderRadius: 17 },
-  itemName: { color: '#263a35', fontSize: 18, fontWeight: '700' },
-  description: { minHeight: 40, color: '#52615a', lineHeight: 20 },
-  price: { color: '#6f4a00', fontWeight: '700' },
+  itemName: { color: dungeon.text, fontSize: 18, fontWeight: '700' },
+  description: { minHeight: 40, color: dungeon.muted, lineHeight: 20 },
+  price: { color: dungeon.gold, fontWeight: '700' },
   button: { minHeight: 42, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#315d4e' },
+    paddingHorizontal: 14, borderRadius: 8, backgroundColor: dungeon.red },
   buttonText: { color: '#fff', fontWeight: '700' },
-  ownedButton: { backgroundColor: '#e5ebe5', borderWidth: 1, borderColor: '#95a89d' },
-  ownedButtonText: { color: '#263a35' },
+  ownedButton: { backgroundColor: dungeon.raised, borderWidth: 1, borderColor: dungeon.outline },
+  ownedButtonText: { color: dungeon.text },
   disabled: { opacity: 0.6 },
   message: { alignItems: 'flex-start', gap: 8 },
-  error: { color: '#b3261e' },
-  success: { color: '#315d4e', fontWeight: '700' },
+  error: { color: dungeon.error },
+  success: { color: dungeon.ember, fontWeight: '700' },
 });
