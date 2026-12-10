@@ -1,16 +1,19 @@
+import { dungeon } from './dungeonTheme';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Button, Image, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from './api';
 import { getDefenseSummary, type DefenseSummary } from './battle/battleApi';
 import { GuardianArtwork } from './guardians/GuardianDrawing';
 import type { SavedGuardian } from './guardians/guardianApi';
+import { backdropInk, CosmeticMark } from './shop/ShopArt';
+import type { ShopItem } from './shop/shopApi';
 
 type Props = {
   token: string;
   guardians: SavedGuardian[];
   onOpenRosters: () => void;
   onSessionExpired: () => void;
-  backdropColor?: string;
+  backdrop?: ShopItem;
 };
 
 function timeOnDefense(since: string | null, now: number) {
@@ -24,7 +27,7 @@ function timeOnDefense(since: string | null, now: number) {
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
 }
 
-export default function DefenseOverview({ token, guardians, onOpenRosters, onSessionExpired, backdropColor }: Props) {
+export default function DefenseOverview({ token, guardians, onOpenRosters, onSessionExpired, backdrop }: Props) {
   const [summary, setSummary] = useState<DefenseSummary>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,20 +57,24 @@ export default function DefenseOverview({ token, guardians, onOpenRosters, onSes
     setAttempt(current => current + 1);
   }, []);
 
+  const backdropText = backdrop && { color: backdropInk(backdrop.frameColor) };
   return (
-    <View style={[styles.card, backdropColor ? { backgroundColor: backdropColor } : null]}>
-      <Text accessibilityRole="header" style={styles.heading}>Dungeon defense</Text>
+    <View style={[styles.card, backdrop && { backgroundColor: backdrop.frameColor }]}>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={[styles.heading, backdropText]}>Dungeon defense</Text>
+        {backdrop && <CosmeticMark mark={backdrop.mark} color={backdropText?.color} size={28} />}
+      </View>
       {failed ? (
         <>
-          <Text accessibilityRole="alert" style={styles.label}>Couldn’t load your defense.</Text>
-          <Button title="Retry defense" color="#315d4e" onPress={retry} />
+          <Text accessibilityRole="alert" style={[styles.label, backdropText]}>Couldn’t load your defense.</Text>
+          <Button title="Retry defense" color={dungeon.red} onPress={retry} />
         </>
       ) : !summary ? (
-        <ActivityIndicator accessibilityLabel="Loading dungeon defense" />
+        <ActivityIndicator color={backdropText?.color ?? dungeon.ember} accessibilityLabel="Loading dungeon defense" />
       ) : !summary.members.length ? (
         <>
-          <Text style={styles.label}>Set an active defending team to earn coins when it wins raids.</Text>
-          <Button title="Set up defense" color="#315d4e" onPress={onOpenRosters} />
+          <Text style={[styles.label, backdropText]}>Set an active defending team to earn coins when it wins raids.</Text>
+          <Button title="Set up defense" color={dungeon.red} onPress={onOpenRosters} />
         </>
       ) : (
         <>
@@ -89,10 +96,12 @@ export default function DefenseOverview({ token, guardians, onOpenRosters, onSes
             })}
           </View>
           <View style={styles.lineup}>
-            <View><Text style={styles.label}>Time on defense</Text><Text style={styles.name}>{timeOnDefense(summary.since, now)}</Text></View>
-            <View><Text style={styles.label}>Defense earnings</Text><Text style={styles.name}>{summary.coinsEarned} coins</Text></View>
+            <View><Text style={[styles.label, backdropText]}>Time on defense</Text>
+              <Text style={[styles.name, backdropText]}>{timeOnDefense(summary.since, now)}</Text></View>
+            <View><Text style={[styles.label, backdropText]}>Defense earnings</Text>
+              <Text style={[styles.name, backdropText]}>{summary.coinsEarned} coins</Text></View>
           </View>
-          <Button title="Manage defense" color="#315d4e" onPress={onOpenRosters} />
+          <Button title="Manage defense" color={dungeon.red} onPress={onOpenRosters} />
         </>
       )}
     </View>
@@ -100,13 +109,15 @@ export default function DefenseOverview({ token, guardians, onOpenRosters, onSes
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 18, borderRadius: 14, backgroundColor: '#fff', gap: 12 },
-  heading: { color: '#263a35', fontSize: 18, fontWeight: '800' },
+  card: { padding: 18, borderRadius: 8, backgroundColor: dungeon.stone, gap: 12,
+    borderWidth: 1, borderTopWidth: 2, borderColor: dungeon.seam, borderTopColor: dungeon.red },
+  heading: { color: dungeon.text, fontSize: 18, fontWeight: '800' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   lineup: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  member: { flex: 1, minWidth: 85, padding: 8, alignItems: 'center', backgroundColor: '#fff', borderRadius: 8 },
-  name: { color: '#263a35', fontWeight: '700' },
-  label: { color: '#52615a', fontSize: 14, lineHeight: 20 },
-  art: { width: 46, height: 46, overflow: 'hidden', borderRadius: 8, backgroundColor: '#fff',
+  member: { flex: 1, minWidth: 85, padding: 8, alignItems: 'center', backgroundColor: dungeon.recess, borderRadius: 6 },
+  name: { color: dungeon.text, fontWeight: '700' },
+  label: { color: dungeon.muted, fontSize: 14, lineHeight: 20 },
+  art: { width: 46, height: 46, overflow: 'hidden', borderRadius: 8, backgroundColor: dungeon.stone,
     alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   image: { width: '100%', height: '100%' },
 });

@@ -77,7 +77,7 @@ test('hides Admin for a signed-in user without moderation access', async () => {
 
     expect(checkModerationAccess).toHaveBeenCalledWith('player-token');
     expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Stats' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Ranking' })).toBeOnTheScreen();
 });
 
 test('opens guardian moderation from the signed-in home screen', async () => {
