@@ -8,6 +8,7 @@ with a Spring Boot backend under development.
 - `app-frontend/`: Expo client.
 - `api-backend/`: Spring controllers, schema migrations, and backend tests.
 - `docs/`: Requirements, architecture, API contract, and team documents.
+- `docs/runbook.md`: Deploy, rollback, logs, health, secret rotation, and database recovery.
 - `.github/workflows/`: Build checks and container image publishing.
 - `docker-compose.yml`: Local API/PostgreSQL services and build checks.
 
