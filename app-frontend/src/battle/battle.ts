@@ -14,12 +14,12 @@ export const MOVES = {
   Ranger: {
     hp: 20,
     main: { name: 'Quick Shot', damage: 6, description: 'Shoot the rearmost standing enemy.' },
-    special: { name: 'Piercing Shot', damage: 7, bypassesShield: true, description: 'Shoot the weakest shielded enemy and break its shield.' },
+    special: { name: 'Piercing Shot', damage: 8, bypassesShield: true, description: 'Shoot the weakest shielded enemy and break its shield.' },
   },
   Mage: {
     hp: 18,
-    main: { name: 'Spark Bolt', damage: 5, description: 'Strike the enemy with the most remaining HP.' },
-    special: { name: 'Chain Lightning', damage: 6, description: 'If two or more enemies are below half HP, hit each of them.' },
+    main: { name: 'Spark Bolt', damage: 6, description: 'Strike the enemy with the most remaining HP.' },
+    special: { name: 'Chain Lightning', damage: 7, description: 'If two or more enemies are below half HP, hit each of them.' },
   },
 };
 
