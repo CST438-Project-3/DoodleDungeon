@@ -1,3 +1,4 @@
+import { dungeon } from '../dungeonTheme';
 import { StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { MOVES } from '../battle/battle';
@@ -53,8 +54,8 @@ export function ClassOverview({ guardianClass }: { guardianClass: GuardianClass 
 }
 
 const styles = StyleSheet.create({
-  card: { alignItems: 'flex-start', padding: 14, borderRadius: 12, gap: 6, backgroundColor: '#f4f1eb' },
-  heading: { fontSize: 18, fontWeight: '800', color: '#263a35' },
-  bold: { fontWeight: '700', color: '#263a35' },
-  copy: { fontSize: 14, lineHeight: 20, color: '#475850' },
+  card: { alignItems: 'flex-start', padding: 14, borderRadius: 12, gap: 6, backgroundColor: dungeon.floor },
+  heading: { fontSize: 18, fontWeight: '800', color: dungeon.text },
+  bold: { fontWeight: '700', color: dungeon.text },
+  copy: { fontSize: 14, lineHeight: 20, color: dungeon.muted },
 });

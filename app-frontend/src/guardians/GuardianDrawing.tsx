@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { drawingPoint, type DrawingStroke } from './guardian';
 
@@ -22,10 +22,11 @@ interface DrawingProps {
   strokes: DrawingStroke[];
   color: string;
   onChange: (strokes: DrawingStroke[]) => void;
+  existingArtUrl?: string;
 }
 
 
-export default function GuardianDrawing({ strokes, color, onChange }: DrawingProps) {
+export default function GuardianDrawing({ strokes, color, onChange, existingArtUrl }: DrawingProps) {
   const size = useRef(0);
   const current = useRef({ strokes, color, onChange });
   current.current = { strokes, color, onChange };
@@ -74,11 +75,16 @@ export default function GuardianDrawing({ strokes, color, onChange }: DrawingPro
       style={[styles.canvas, Platform.OS === 'web' && { touchAction: 'none' } as ViewStyle]}
       onLayout={event => { size.current = event.nativeEvent.layout.width; }}
       {...responder.panHandlers}>
-      <GuardianArtwork strokes={strokes} />
+      {existingArtUrl && !strokes.length ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image source={{ uri: existingArtUrl }} style={styles.existingArt} resizeMode="contain" />
+        </View>
+      ) : <GuardianArtwork strokes={strokes} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   canvas: { width: '100%', aspectRatio: 1, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#777777', overflow: 'hidden' },
+  existingArt: { width: '100%', height: '100%' },
 });

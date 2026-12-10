@@ -30,17 +30,17 @@ export function drawingPoint(x: number, y: number, size: number): DrawingPoint {
 }
 
 
-export function validateGuardian(draft: GuardianDraft): string | null {
+export function validateGuardian(draft: GuardianDraft, requireDrawing = true): string | null {
   if (!draft.name.trim()) return 'Enter a guardian name.';
   if (draft.name.trim().length > 150) return 'Keep the name to 150 characters or fewer.';
   if (!draft.guardianClass || !GUARDIAN_CLASSES.includes(draft.guardianClass)) return 'Choose a class.';
-  if (!draft.strokes.some(stroke => stroke.points.length > 0)) return 'Draw some guardian art.';
+  if (requireDrawing && !draft.strokes.some(stroke => stroke.points.length > 0)) return 'Draw some guardian art.';
   return null;
 }
 
 
-export function createGuardian(draft: GuardianDraft): Guardian {
-  const error = validateGuardian(draft);
+export function createGuardian(draft: GuardianDraft, requireDrawing = true): Guardian {
+  const error = validateGuardian(draft, requireDrawing);
   if (error) throw new Error(error);
   return {
     name: draft.name.trim(),
