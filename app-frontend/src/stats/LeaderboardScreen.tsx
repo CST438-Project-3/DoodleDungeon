@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api';
-import { getLeaderboard, type Leaderboard } from '../battle/battleApi';
+import { getLeaderboard, type Leaderboard, type LeaderboardEntry } from '../battle/battleApi';
 import { dungeon } from '../dungeonTheme';
 
 type Props = { token: string; onSessionExpired: () => void; onOpenBattle: () => void };
+
+function WinBreakdown({ entry }: { entry: LeaderboardEntry }) {
+  if (entry.raidWins === undefined || entry.randomWins === undefined) return null;
+  return <Text style={styles.muted}>{entry.raidWins} raid · {entry.randomWins} random</Text>;
+}
 
 export default function LeaderboardScreen({ token, onSessionExpired, onOpenBattle }: Props) {
   const [board, setBoard] = useState<Leaderboard | null>(null);
@@ -30,8 +35,8 @@ export default function LeaderboardScreen({ token, onSessionExpired, onOpenBattl
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.headingGroup}>
-          <Text accessibilityRole="header" style={styles.title}>Raid leaderboard</Text>
-          <Text style={styles.muted}>Raid and defense wins count once per opponent each UTC day.</Text>
+          <Text accessibilityRole="header" style={styles.title}>Battle leaderboard</Text>
+          <Text style={styles.muted}>Every random win counts. Raid wins count once per opponent each UTC day.</Text>
         </View>
         <Pressable accessibilityRole="button" disabled={loading} onPress={() => setRefresh(value => value + 1)}
           style={[styles.button, loading && styles.disabled]}>
@@ -47,13 +52,16 @@ export default function LeaderboardScreen({ token, onSessionExpired, onOpenBattl
           <View style={[styles.panel, styles.standing]}>
             <Text accessibilityRole="header" style={styles.heading}>Your standing</Text>
             {board.standing ? (
-              <View style={styles.personalRow}>
-                <Text style={styles.personalRank}>#{board.standing.rank}</Text>
-                <Text style={styles.muted}>{board.standing.wins} {board.standing.wins === 1 ? 'ranked win' : 'ranked wins'}</Text>
-              </View>
+              <>
+                <View style={styles.personalRow}>
+                  <Text style={styles.personalRank}>#{board.standing.rank}</Text>
+                  <Text style={styles.muted}>{board.standing.wins} {board.standing.wins === 1 ? 'ranked win' : 'ranked wins'}</Text>
+                </View>
+                <WinBreakdown entry={board.standing} />
+              </>
             ) : (
               <>
-                <Text style={styles.muted}>Win a raid or defend successfully to earn your first rank.</Text>
+                <Text style={styles.muted}>Win a battle on attack or defense to earn your first rank.</Text>
                 <Pressable accessibilityRole="button" style={[styles.button, styles.primary]} onPress={onOpenBattle}>
                   <Text style={styles.buttonLabel}>Find a battle</Text>
                 </Pressable>
@@ -69,6 +77,7 @@ export default function LeaderboardScreen({ token, onSessionExpired, onOpenBattl
                   <Text style={styles.rank}>#{entry.rank}</Text>
                   <View style={styles.player}>
                     <Text style={styles.playerName} numberOfLines={1}>{entry.displayName}{entry.you ? ' (you)' : ''}</Text>
+                    <WinBreakdown entry={entry} />
                   </View>
                   <Text style={styles.muted}>{entry.wins} {entry.wins === 1 ? 'win' : 'wins'}</Text>
                 </View>
