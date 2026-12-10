@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import App from '../App';
 import { loadSession, clearSession } from '../sessionStorage';
 
@@ -34,6 +35,7 @@ function getButton(title: string) {
 
 describe('App', () => {
   beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
     process.env.EXPO_PUBLIC_GITHUB_ANDROID_CLIENT_ID = 'github-test';
     process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID = 'google-test';
     process.env.EXPO_PUBLIC_GITHUB_WEB_CLIENT_ID = 'github-test';
@@ -183,6 +185,20 @@ describe('App', () => {
     expect(clearSession).toHaveBeenCalled();
     expect(screen.queryByText('Your guardians')).toBeNull();
   });
+  it('clears a saved Android session when the API rejects it', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.mocked(loadSession).mockResolvedValue(JSON.stringify({
+      auth: { token: 'old-session', user: { id: 'old-user' } }, provider: 'GitHub',
+    }));
+    jest.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+    await render(<App />);
+
+    expect(await screen.findByRole('button', { name: /login with github/i })).toBeEnabled();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/users/me'), expect.anything());
+    expect(clearSession).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a restore error even when saved-session cleanup also fails', async () => {
     jest.mocked(loadSession).mockRejectedValueOnce(new Error('Storage unavailable'));
     jest.mocked(clearSession).mockRejectedValueOnce(new Error('Storage unavailable'));

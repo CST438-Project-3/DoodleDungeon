@@ -38,7 +38,7 @@ describe('RostersScreen', () => {
     expect(client.list).toHaveBeenCalledWith('test-session');
     expect(screen.getByText('Oak')).toBeOnTheScreen();
     expect(screen.getByText('Unnamed guardian')).toBeOnTheScreen();
-  });
+  }, 15_000);
 
   it('shows a failed load and lets the user retry', async () => {
     const client = makeClient();

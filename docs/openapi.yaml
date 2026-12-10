@@ -141,7 +141,9 @@ paths:
     post:
       operationId: authenticateWithGitHub
       summary: Authenticate with GitHub
-      description: Exchanges a GitHub authorization code for an app session token (JWT).
+      description: >-
+        Exchanges a GitHub authorization code for an app session token (JWT).
+        Android uses the doodledungeon://login callback and must send its PKCE code verifier.
       security: []
       tags:
         - Authentication
@@ -159,7 +161,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
         '400':
-          description: Bad request, such as a missing authorization code.
+          description: Missing or invalid login fields, including a missing Android PKCE verifier or a disallowed redirect URI.
           content:
             application/json:
               schema:
@@ -975,9 +977,10 @@ components:
           description: Must match an explicitly allowed callback on the server and the provider configuration.
         clientId:
           type: string
-          description: Must match a configured web client ID.
+          description: Must match the configured OAuth client for the provider and callback.
         codeVerifier:
           type: string
+          description: Required for GitHub with the Android callback and for Google sign-in.
 
     GoogleLoginRequest:
       allOf:
