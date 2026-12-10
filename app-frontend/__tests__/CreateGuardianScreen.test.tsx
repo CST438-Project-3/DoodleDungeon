@@ -44,7 +44,7 @@ test('creates a named guardian with its chosen class, then starts a fresh draft'
   expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
-test('undo and clear remove art, and the back button returns home', async () => {
+test('undo and clear remove art, and the back button closes the editor', async () => {
   const onClose = jest.fn();
   await render(<CreateGuardianScreen onClose={onClose} onSave={onSave} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Draw test stroke' }));
@@ -53,7 +53,7 @@ test('undo and clear remove art, and the back button returns home', async () => 
   await fireEvent.press(screen.getByRole('button', { name: 'Draw test stroke' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Clear art' }));
   expect(screen.getByRole('button', { name: 'Clear art' })).toBeDisabled();
-  await fireEvent.press(screen.getByRole('button', { name: 'Back to home' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to guardians' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
@@ -78,7 +78,7 @@ test('prevents duplicate requests while a save is pending', async () => {
   await fireEvent.press(screen.getByRole('radio', { name: 'Mage' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Draw test stroke' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Create guardian' }));
-  expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
-  await fireEvent.press(screen.getByRole('button', { name: 'Saving...' }));
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Saving…' }));
   expect(save).toHaveBeenCalledTimes(1);
 });
