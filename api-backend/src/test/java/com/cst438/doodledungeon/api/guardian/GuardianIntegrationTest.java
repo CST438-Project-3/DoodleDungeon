@@ -35,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
         "spring.flyway.enabled=true",
         "app.jwt-secret=test-only-secret-at-least-32-characters-long",
         "oauth.github.client-id=github-test", "oauth.github.client-secret=github-test-secret",
+        "oauth.allowed-redirect-uris=http://localhost:8081,doodledungeon://login",
         "oauth.google.client-id=google-test", "oauth.google.client-secret=google-test-secret"
 })
 @AutoConfigureMockMvc
@@ -244,6 +245,25 @@ class GuardianIntegrationTest {
         mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"code\":\"code\",\"clientId\":\"google-test\",\"redirectUri\":\"http://localhost:8081\"}"))
                 .andExpect(status().isBadRequest());
+        provider.verify();
+    }
+
+    @Test
+    void androidGithubUsesPkceAndCanShareTheWebRegistration() throws Exception {
+        String request = """
+                {"code":"code","clientId":"github-test","redirectUri":"doodledungeon://login"%s}
+                """;
+        mvc.perform(post("/api/auth/github").contentType(MediaType.APPLICATION_JSON)
+                .content(request.formatted(""))).andExpect(status().isBadRequest());
+        provider.expect(requestTo("https://github.com/login/oauth/access_token"))
+                .andExpect(org.springframework.test.web.client.match.MockRestRequestMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("code_verifier=verifier")))
+                .andRespond(withSuccess("{\"access_token\":\"github-token\"}", MediaType.APPLICATION_JSON));
+        provider.expect(requestTo("https://api.github.com/user"))
+                .andRespond(withSuccess("{\"id\":\"12345\",\"login\":\"player\"}", MediaType.APPLICATION_JSON));
+        mvc.perform(post("/api/auth/github").contentType(MediaType.APPLICATION_JSON)
+                .content(request.formatted(",\"codeVerifier\":\"verifier\"")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty());
         provider.verify();
     }
 

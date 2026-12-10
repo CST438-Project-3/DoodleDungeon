@@ -85,7 +85,7 @@ export default function App() {
 
         const restoredSession = JSON.parse(storedSession) as StoredSession;
         if (!restoredSession.auth?.token || !restoredSession.auth.user
-          || isSessionInvalidOrExpired(restoredSession.auth.token)) {
+          || (Platform.OS === 'web' && isSessionInvalidOrExpired(restoredSession.auth.token))) {
           return clearSession();
         }
 
@@ -119,7 +119,7 @@ export default function App() {
     clientId: githubClientId,
     redirectUri: githubRedirectUri,
     responseType: AuthSession.ResponseType.Code,
-    usePKCE: false,
+    usePKCE: Platform.OS !== 'web',
   }, github);
 
   const googleClientId = (Platform.OS === 'web'
@@ -204,17 +204,19 @@ export default function App() {
         setError(null);
         void githubPromptAsync().catch(() => setError('Unable to open GitHub login.'));
       }} />
-      <View style={styles.spacer} />
-      <Button color={dungeon.red} title="Login with Google" disabled={!googleRequest || isSigningIn || isLoggingOut} onPress={() => {
-        setError(null);
-        if (!googleClientId) {
-          setError('Google sign-in is not configured for this platform yet.');
-          return;
-        }
-        void googlePromptAsync().catch(() => setError('Unable to open Google login.'));
-      }} />
+      {Platform.OS !== 'android' && <>
+        <View style={styles.spacer} />
+        <Button color={dungeon.red} title="Login with Google" disabled={!googleRequest || isSigningIn || isLoggingOut} onPress={() => {
+          setError(null);
+          if (!googleClientId) {
+            setError('Google sign-in is not configured for this platform yet.');
+            return;
+          }
+          void googlePromptAsync().catch(() => setError('Unable to open Google login.'));
+        }} />
+      </>}
       {isSigningIn && <Text style={styles.subtitle}>Signing in...</Text>}
-      {!githubClientId && !googleClientId && <Text style={styles.subtitle}>Set your OAuth client IDs in app-frontend/.env to enable sign-in.</Text>}
+      {!githubClientId && (Platform.OS === 'android' || !googleClientId) && <Text style={styles.subtitle}>Set your OAuth client IDs in app-frontend/.env to enable sign-in.</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </View>
   );
