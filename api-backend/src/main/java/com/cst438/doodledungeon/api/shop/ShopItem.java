@@ -7,6 +7,8 @@ public record ShopItem(
         int price,
         String frameColor,
         boolean owned,
-        boolean equipped
+        boolean equipped,
+        String slot,
+        String mark
 ) {
 }

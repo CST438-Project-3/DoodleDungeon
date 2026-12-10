@@ -41,6 +41,11 @@ public class ShopController {
         return shopService.equip(userId(principal), itemId);
     }
 
+    @PostMapping("/items/{itemId}/unequip")
+    public ShopState unequip(Principal principal, @PathVariable String itemId) {
+        return shopService.unequip(userId(principal), itemId);
+    }
+
     private UUID userId(Principal principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign-in is required.");
