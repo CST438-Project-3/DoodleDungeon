@@ -9,7 +9,11 @@ public interface RosterService {
 
     List<Roster> findByOwner(UUID userId);
 
-    Roster create(UUID userId, List<UUID> guardianIds);
+    boolean setActiveDefense(UUID userId, UUID rosterId);
+
+    Optional<FriendDefense> findFriendDefense(UUID userId, String friendCode);
+
+    Roster create(UUID userId, List<UUID> guardianIds, String purpose);
 
     // Empty means either the roster does not exist or it belongs to a different user.
     Optional<Roster> replace(UUID userId, UUID rosterId, List<UUID> guardianIds);

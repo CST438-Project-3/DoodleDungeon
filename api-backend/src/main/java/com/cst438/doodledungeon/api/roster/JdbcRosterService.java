@@ -2,6 +2,7 @@ package com.cst438.doodledungeon.api.roster;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -43,15 +44,15 @@ public class JdbcRosterService implements RosterService {
 
     @Override
     @Transactional
-    public Roster create(UUID userId, List<UUID> guardianIds) {
+    public Roster create(UUID userId, List<UUID> guardianIds, String purpose) {
         requireUser(userId);
         validateGuardianIds(userId, guardianIds);
 
         UUID rosterId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO rosters (id, owner_user_id, roster_type)
-                VALUES (?, ?, ?)
-                """, rosterId, userId, SAVED_ROSTER_TYPE);
+                INSERT INTO rosters (id, owner_user_id, roster_type, roster_purpose)
+                VALUES (?, ?, ?, ?)
+                """, rosterId, userId, SAVED_ROSTER_TYPE, purpose);
         insertMembers(rosterId, userId, guardianIds);
         return findOwned(userId, rosterId).orElseThrow();
     }
@@ -86,12 +87,49 @@ public class JdbcRosterService implements RosterService {
                 """, rosterId, userId, SAVED_ROSTER_TYPE) == 1;
     }
 
+    @Override
+    @Transactional
+    public boolean setActiveDefense(UUID userId, UUID rosterId) {
+        requireUser(userId);
+        Optional<Roster> roster = findOwned(userId, rosterId);
+        if (roster.isEmpty() || !"defending".equals(roster.get().purpose())) {
+            return false;
+        }
+        if (roster.get().members().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add a guardian before activating this team.");
+        }
+        return jdbc.update("UPDATE app_users SET active_defense_roster_id = ? WHERE id = ?", rosterId, userId) == 1;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FriendDefense> findFriendDefense(UUID userId, String friendCode) {
+        requireUser(userId);
+        return jdbc.query("""
+                SELECT u.display_name, g.id, g.name, g.class_name, g.art_url
+                FROM app_users u
+                JOIN rosters r ON r.id = u.active_defense_roster_id AND r.owner_user_id = u.id
+                JOIN roster_members rm ON rm.roster_id = r.id AND rm.owner_user_id = u.id
+                JOIN guardians g ON g.id = rm.guardian_id AND g.owner_user_id = u.id
+                WHERE u.friend_code = ? AND u.id <> ? AND r.roster_type = 'saved' AND r.roster_purpose = 'defending'
+                ORDER BY rm.slot_number
+                """, rs -> {
+            if (!rs.next()) return Optional.empty();
+            String displayName = rs.getString("display_name");
+            List<RosterMember> members = new ArrayList<>();
+            do {
+                members.add(mapMember(rs, members.size()));
+            } while (rs.next());
+            return Optional.of(new FriendDefense(displayName, members));
+        }, friendCode, userId);
+    }
+
     private Optional<Roster> findOwned(UUID userId, UUID rosterId) {
-        List<UUID> rosters = jdbc.query("""
-                SELECT id
-                FROM rosters
-                WHERE id = ? AND owner_user_id = ? AND roster_type = ?
-                """, (rs, row) -> rs.getObject("id", UUID.class),
+        List<SavedRoster> rosters = jdbc.query("""
+                SELECT r.roster_purpose, (u.active_defense_roster_id IS NOT DISTINCT FROM r.id) AS active_defense
+                FROM rosters r JOIN app_users u ON u.id = r.owner_user_id
+                WHERE r.id = ? AND r.owner_user_id = ? AND r.roster_type = ?
+                """, (rs, row) -> new SavedRoster(rs.getString("roster_purpose"), rs.getBoolean("active_defense")),
                 rosterId, userId, SAVED_ROSTER_TYPE);
         if (rosters.isEmpty()) {
             return Optional.empty();
@@ -103,7 +141,8 @@ public class JdbcRosterService implements RosterService {
                 WHERE rm.roster_id = ? AND rm.owner_user_id = ?
                 ORDER BY rm.slot_number
                 """, this::mapMember, rosterId, userId);
-        return Optional.of(new Roster(rosters.getFirst(), userId, members));
+        SavedRoster saved = rosters.getFirst();
+        return Optional.of(new Roster(rosterId, userId, saved.purpose(), saved.activeDefense(), members));
     }
 
     private void validateGuardianIds(UUID userId, List<UUID> guardianIds) {
@@ -150,6 +189,8 @@ public class JdbcRosterService implements RosterService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         }
     }
+
+    private record SavedRoster(String purpose, boolean activeDefense) {}
 
     private RosterMember mapMember(ResultSet rs, int row) throws SQLException {
         return new RosterMember(

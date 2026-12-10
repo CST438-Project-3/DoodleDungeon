@@ -6,6 +6,7 @@ public record UserProfile(
         UUID id,
         String email,
         String displayName,
-        String avatarUrl
+        String avatarUrl,
+        String friendCode
 ) {
 }

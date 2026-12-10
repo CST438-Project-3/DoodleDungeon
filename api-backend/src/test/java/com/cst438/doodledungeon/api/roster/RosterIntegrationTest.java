@@ -121,6 +121,58 @@ class RosterIntegrationTest {
     }
 
     @Test
+    void defendingPurposePersistsAndInvalidPurposeIsRejected() throws Exception {
+        String authorization = bearer(token(newUser()));
+        mvc.perform(post("/api/user/rosters")
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"members\":[],\"purpose\":\"unknown\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/user/rosters")
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"members\":[],\"purpose\":\"defending\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.purpose").value("defending"));
+        mvc.perform(get("/api/user/rosters").header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].purpose").value("defending"));
+    }
+
+    @Test
+    void friendCodeLoadsOnlyTheActiveDefenseAndClearsAfterDeletion() throws Exception {
+        UUID defender = newUser();
+        UUID attacker = newUser();
+        UUID guardian = guardian(defender, "Lookout", "Ranger");
+        String defenderAuth = bearer(token(defender));
+        String attackerAuth = bearer(token(attacker));
+        String code = jdbc.queryForObject("SELECT friend_code FROM app_users WHERE id = ?", String.class, defender);
+        mvc.perform(get("/api/users/me").header("Authorization", defenderAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.friendCode").value(code));
+        String response = mvc.perform(post("/api/user/rosters")
+                        .header("Authorization", defenderAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"members\":[\"" + guardian + "\"],\"purpose\":\"defending\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String roster = json.readTree(response).path("rosterId").asText();
+        String lookup = "/api/user/rosters/friend-defense/" + code;
+        String activate = "/api/user/rosters/" + roster + "/active-defense";
+        mvc.perform(get(lookup).header("Authorization", attackerAuth)).andExpect(status().isNotFound());
+        mvc.perform(put(activate).header("Authorization", attackerAuth)).andExpect(status().isNotFound());
+        mvc.perform(put(activate).header("Authorization", defenderAuth)).andExpect(status().isNoContent());
+        mvc.perform(get(lookup).header("Authorization", attackerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].name").value("Lookout"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+        mvc.perform(get(lookup).header("Authorization", defenderAuth)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/user/rosters/" + roster).header("Authorization", defenderAuth))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(lookup).header("Authorization", attackerAuth)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void rejectsGuardiansOwnedByAnotherUserAndInvalidSelections() throws Exception {
         UUID ownerId = newUser();
         UUID otherUserId = newUser();
