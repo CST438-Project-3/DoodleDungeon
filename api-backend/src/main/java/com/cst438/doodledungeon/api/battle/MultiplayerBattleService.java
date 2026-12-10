@@ -86,8 +86,8 @@ public class MultiplayerBattleService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         }
 
-        OffsetDateTime now = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
-        UUID defender = findOpponent(attacker, request.friendCode(), now);
+        boolean raid = request.friendCode() != null;
+        UUID defender = findOpponent(attacker, request.friendCode());
         // Wallet writes and repeat rewards for the same players use a consistent lock order.
         List<UUID> players = jdbc.queryForList("""
                 SELECT id FROM app_users WHERE id IN (?, ?) ORDER BY id FOR UPDATE
@@ -95,16 +95,18 @@ public class MultiplayerBattleService {
         if (!players.contains(attacker)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         if (!players.contains(defender)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "That opponent is unavailable.");
 
-        now = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
-        List<OffsetDateTime> cooldown = jdbc.query("""
-                SELECT rematch_at FROM multiplayer_battles
-                WHERE attacker_id = ? AND defender_id = ? AND rematch_at > ?
-                ORDER BY rematch_at DESC LIMIT 1
-                """, (row, index) -> row.getObject("rematch_at", OffsetDateTime.class), attacker, defender, now);
-        if (!cooldown.isEmpty()) {
-            long seconds = Math.max(1, java.time.Duration.between(now, cooldown.getFirst()).toSeconds() + 1);
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Wait " + seconds + " seconds before attacking this player again.");
+        OffsetDateTime now = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
+        if (raid) {
+            List<OffsetDateTime> cooldown = jdbc.query("""
+                    SELECT rematch_at FROM multiplayer_battles
+                    WHERE is_raid AND attacker_id = ? AND defender_id = ? AND rematch_at > ?
+                    ORDER BY rematch_at DESC LIMIT 1
+                    """, (row, index) -> row.getObject("rematch_at", OffsetDateTime.class), attacker, defender, now);
+            if (!cooldown.isEmpty()) {
+                long seconds = Math.max(1, java.time.Duration.between(now, cooldown.getFirst()).toSeconds() + 1);
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Wait " + seconds + " seconds before attacking this player again.");
+            }
         }
 
         Account source = account(attacker);
@@ -119,25 +121,26 @@ public class MultiplayerBattleService {
         }
 
         BattleEngine.Replay replay = engine.simulate(attackers, defenders);
-        boolean alreadyPaid = replay.winner().equals("attackers") && Boolean.TRUE.equals(jdbc.queryForObject("""
+        boolean attackerWon = replay.winner().equals("attackers");
+        boolean alreadyPaid = raid && attackerWon && Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM multiplayer_battles
-                    WHERE attacker_id = ? AND defender_id = ? AND reward_day = ? AND attacker_coins > 0
+                    WHERE is_raid AND attacker_id = ? AND defender_id = ? AND reward_day = ? AND attacker_coins > 0
                 )
                 """, Boolean.class, attacker, defender, now.toLocalDate()));
-        int attackerCoins = replay.winner().equals("attackers") && !alreadyPaid ? ATTACKER_REWARD : 0;
+        int attackerCoins = attackerWon && !alreadyPaid ? ATTACKER_REWARD : 0;
         int defenderCoins = replay.winner().equals("defenders") ? DEFENDER_REWARD : 0;
-        OffsetDateTime rematchAt = defenderCoins > 0 ? now.plusMinutes(LOSS_COOLDOWN_MINUTES) : null;
+        OffsetDateTime rematchAt = raid && defenderCoins > 0 ? now.plusMinutes(LOSS_COOLDOWN_MINUTES) : null;
         Match match = new Match(new Player(source.name(), source.avatarUrl(), attackers),
                 new Player(target.name(), target.avatarUrl(), defenders), replay, attackerCoins, defenderCoins,
                 rematchAt == null ? null : rematchAt.toString());
 
         jdbc.update("""
                 INSERT INTO multiplayer_battles
-                    (attacker_id, defender_id, request_id, reward_day, attacker_coins, rematch_at, replay)
-                VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
+                    (attacker_id, defender_id, request_id, reward_day, attacker_coins, rematch_at, replay, is_raid)
+                VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?)
                 """, attacker, defender, request.requestId(), now.toLocalDate(), attackerCoins, rematchAt,
-                json.writeValueAsString(match));
+                json.writeValueAsString(match), raid);
         addCoins(attacker, attackerCoins);
         if (defenderCoins > 0) {
             jdbc.update("""
@@ -149,7 +152,7 @@ public class MultiplayerBattleService {
         return match;
     }
 
-    private UUID findOpponent(UUID attacker, String friendCode, OffsetDateTime now) {
+    private UUID findOpponent(UUID attacker, String friendCode) {
         List<UUID> candidates;
         if (friendCode != null) {
             candidates = jdbc.queryForList("SELECT id FROM app_users WHERE friend_code = ? AND id <> ?",
@@ -161,12 +164,8 @@ public class MultiplayerBattleService {
                     JOIN rosters r ON r.id = u.active_defense_roster_id AND r.owner_user_id = u.id
                     WHERE u.id <> ? AND r.roster_type = 'saved' AND r.roster_purpose = 'defending'
                       AND EXISTS (SELECT 1 FROM roster_members rm WHERE rm.roster_id = r.id)
-                      AND NOT EXISTS (
-                          SELECT 1 FROM multiplayer_battles b
-                          WHERE b.attacker_id = ? AND b.defender_id = u.id AND b.rematch_at > ?
-                      )
                     ORDER BY random() LIMIT 1
-                    """, UUID.class, attacker, attacker, now);
+                    """, UUID.class, attacker);
         }
 
         if (candidates.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, friendCode == null

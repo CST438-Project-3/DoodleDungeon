@@ -88,7 +88,26 @@ class MultiplayerBattleIntegrationTest {
     }
 
     @Test
-    void lossPaysDefenderOnceAndBlocksOnlyThatPairUntilCooldownExpires() throws Exception {
+    void randomWinsAlwaysPayAndDoNotConsumeTheDailyRaidReward() throws Exception {
+        result("attackers");
+        UUID randomRequest = UUID.randomUUID();
+        play(randomRequest, attackRoster, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attackerCoins").value(10));
+        play(randomRequest, attackRoster, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attackerCoins").value(10));
+        assertEquals(10, balance(attacker));
+
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk())
+                .andExpect(jsonPath("$.attackerCoins").value(10));
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.attackerCoins").value(10));
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk())
+                .andExpect(jsonPath("$.attackerCoins").value(0));
+        assertEquals(30, balance(attacker));
+    }
+
+    @Test
+    void lossPaysDefenderOnceAndBlocksOnlyRaidsDuringCooldown() throws Exception {
         result("defenders");
         UUID request = UUID.randomUUID();
         play(request, attackRoster, "0042").andExpect(status().isOk())
@@ -97,18 +116,17 @@ class MultiplayerBattleIntegrationTest {
                 .andExpect(jsonPath("$.rematchAt").isNotEmpty());
         play(request, attackRoster, "0042").andExpect(status().isOk());
         play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isTooManyRequests());
-        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isNotFound());
         assertEquals(0, balance(attacker));
         assertEquals(5, balance(defender));
 
-        UUID other = player("Other defender", "0043");
-        jdbc.update("UPDATE app_users SET active_defense_roster_id = ? WHERE id = ?", roster(other, "defending"), other);
         play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.defender.displayName").value("Other defender"));
+                .andExpect(jsonPath("$.defender.displayName").value("Defender"))
+                .andExpect(jsonPath("$.defenderCoins").value(5))
+                .andExpect(jsonPath("$.rematchAt").isEmpty());
 
-        jdbc.update("UPDATE multiplayer_battles SET rematch_at = now() - interval '1 second'");
+        jdbc.update("UPDATE multiplayer_battles SET rematch_at = now() - interval '1 second' WHERE is_raid");
         play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
-        assertEquals(10, balance(defender));
+        assertEquals(15, balance(defender));
     }
 
     @Test
@@ -176,6 +194,32 @@ class MultiplayerBattleIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.standing.rank").value(1))
                 .andExpect(jsonPath("$.standing.wins").value(2))
                 .andExpect(jsonPath("$.leaders[1].rank").value(2));
+    }
+
+    @Test
+    void leaderboardCountsEveryRandomWinAlongsideCappedRaidWins() throws Exception {
+        result("attackers");
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+
+        result("defenders");
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        result("draw");
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+
+        mvc.perform(get("/api/battles/leaderboard")
+                        .header("Authorization", "Bearer " + sessions.issue(attacker.toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.standing.rank").value(1))
+                .andExpect(jsonPath("$.standing.wins").value(3))
+                .andExpect(jsonPath("$.standing.raidWins").value(1))
+                .andExpect(jsonPath("$.standing.randomWins").value(2))
+                .andExpect(jsonPath("$.leaders[1].wins").value(2))
+                .andExpect(jsonPath("$.leaders[1].raidWins").value(0))
+                .andExpect(jsonPath("$.leaders[1].randomWins").value(2));
     }
 
     private ResultActions defenseSummary(UUID user) throws Exception {

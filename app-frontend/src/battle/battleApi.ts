@@ -27,6 +27,8 @@ export type LeaderboardEntry = {
   rank: number;
   displayName: string;
   wins: number;
+  raidWins?: number;
+  randomWins?: number;
   you: boolean;
 };
 
