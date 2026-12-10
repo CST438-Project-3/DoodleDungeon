@@ -1,3 +1,4 @@
+import { dungeon } from '../dungeonTheme';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -162,7 +163,7 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
             </Pressable>
           ))}
         </View>
-        {rosterStatus === 'loading' && <ActivityIndicator accessibilityLabel="Loading attacking teams" />}
+        {rosterStatus === 'loading' && <ActivityIndicator color={dungeon.ember} accessibilityLabel="Loading attacking teams" />}
         {rosterStatus === 'unavailable' && <Text style={styles.subtitle}>Saved teams are unavailable.</Text>}
         {rosterStatus === 'ready' && !lineups.length && (
           <Text style={styles.subtitle}>Create an attacking team in Rosters to start a battle.</Text>
@@ -173,7 +174,7 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
         <View style={styles.panel}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Find a friend</Text>
           <View style={styles.codeRow}>
-            <TextInput accessibilityLabel="Friend code" placeholder="#0000" placeholderTextColor="#5e6e65"
+            <TextInput accessibilityLabel="Friend code" placeholder="#0000" placeholderTextColor={dungeon.muted}
               keyboardType="number-pad" maxLength={5} value={codeInput} editable={!searching && !starting}
               onChangeText={value => { setCodeInput(value); setFriend(null); setError(null); }}
               onSubmitEditing={() => { void findFriend(); }} style={styles.codeInput} />
@@ -220,31 +221,31 @@ export default function BattleScreen({ token, guardians, onSessionExpired, portr
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f4f1eb' },
+  page: { flex: 1 },
   content: { width: '100%', maxWidth: 850, alignSelf: 'center', padding: 20, gap: 14 },
   heading: { gap: 4 },
-  title: { fontSize: 38, fontWeight: '800', color: '#263a35' },
-  subtitle: { fontSize: 14, lineHeight: 21, color: '#4b6056' },
-  tabs: { padding: 4, gap: 4, borderRadius: 16, backgroundColor: '#e4e8de', flexDirection: 'row' },
+  title: { fontSize: 38, fontFamily: 'Georgia', fontWeight: '700', color: dungeon.text },
+  subtitle: { fontSize: 14, lineHeight: 21, color: dungeon.muted },
+  tabs: { padding: 4, gap: 4, borderRadius: 16, backgroundColor: dungeon.recess, flexDirection: 'row' },
   tab: { flex: 1, minHeight: 48, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  tabText: { fontSize: 14, color: '#31564a', fontWeight: '800', textAlign: 'center' },
-  activeTab: { backgroundColor: '#31564a' },
+  tabText: { fontSize: 14, color: dungeon.ember, fontWeight: '800', textAlign: 'center' },
+  activeTab: { backgroundColor: dungeon.red },
   activeText: { color: '#fff' },
-  panel: { borderRadius: 18, borderWidth: 1, borderColor: '#dbe3d8', backgroundColor: '#fff', padding: 16, gap: 12 },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: '#263a35' },
+  panel: { borderRadius: 8, borderWidth: 1, borderColor: dungeon.seam, backgroundColor: dungeon.stone, padding: 16, gap: 12 },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: dungeon.text },
   teams: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   roster: { flexGrow: 1, flexBasis: 160, padding: 12, gap: 5, borderRadius: 12, borderWidth: 1,
-    borderColor: '#c9d6cb', backgroundColor: '#f7f8f4' },
-  selected: { backgroundColor: '#e4eee6', borderColor: '#477b5c' },
-  strong: { fontSize: 15, color: '#263a35', fontWeight: '800' },
+    borderColor: dungeon.seam, backgroundColor: dungeon.recess },
+  selected: { backgroundColor: dungeon.selected, borderColor: dungeon.ember },
+  strong: { fontSize: 15, color: dungeon.text, fontWeight: '800' },
   codeRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   codeInput: { minHeight: 44, flex: 1, minWidth: 90, maxWidth: 200, paddingHorizontal: 12, borderRadius: 10,
-    borderWidth: 1, borderColor: '#a8baac', color: '#263a35' },
-  find: { backgroundColor: '#e4eee6', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center', minHeight: 44 },
+    borderWidth: 1, borderColor: dungeon.outline, color: dungeon.text },
+  find: { backgroundColor: dungeon.selected, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center', minHeight: 44 },
   guideToggle: { minHeight: 44, justifyContent: 'center' },
-  start: { borderRadius: 16, backgroundColor: '#31564a', minHeight: 68, alignItems: 'center', justifyContent: 'center' },
+  start: { borderRadius: 16, backgroundColor: dungeon.red, minHeight: 68, alignItems: 'center', justifyContent: 'center' },
   startLabel: { color: '#fff', fontSize: 25, fontWeight: '800' },
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
-  error: { color: '#982a25', fontWeight: '700' },
+  error: { color: dungeon.error, fontWeight: '700' },
 });

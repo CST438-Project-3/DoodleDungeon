@@ -1,3 +1,4 @@
+import { dungeon } from '../dungeonTheme';
 import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -140,10 +141,10 @@ export default function UserSettingsScreen({
         <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>Your profile</Text>
-    <Button title="Back" onPress={onClose} />
+    <Button color={dungeon.red} title="Back" onPress={onClose} />
     </View>
 
-    {loading && <ActivityIndicator accessibilityLabel="Loading profile" />}
+    {loading && <ActivityIndicator color={dungeon.ember} accessibilityLabel="Loading profile" />}
 
     {!loading && profile && (
         <View style={styles.content}>
@@ -156,7 +157,7 @@ export default function UserSettingsScreen({
                 <View style={styles.friendCode}>
                     <Text selectable accessibilityLabel={'Friend code #' + profile.friendCode}
                         style={styles.label}>Friend code · #{profile.friendCode}</Text>
-                    <Button title="Copy friend code" onPress={() => { void copyFriendCode(); }} />
+                    <Button color={dungeon.red} title="Copy friend code" onPress={() => { void copyFriendCode(); }} />
                 </View>
             )}
 
@@ -170,7 +171,7 @@ export default function UserSettingsScreen({
         style={styles.input}
         />
 
-        <Button
+        <Button color={dungeon.red}
         title={saving ? 'Saving...' : 'Save profile'}
         disabled={saving || deleting}
         onPress={() => void saveProfile()}
@@ -181,13 +182,12 @@ export default function UserSettingsScreen({
             <Text style={styles.deleteWarning}>
                 Delete your account and related data? This cannot be undone.
         </Text>
-        <Button
+        <Button color={dungeon.red}
             title={deleting ? 'Deleting...' : 'Confirm account deletion'}
             disabled={deleting || saving}
             onPress={() => void confirmAccountDeletion()}
-            color="#b3261e"
             />
-            <Button
+            <Button color={dungeon.red}
                 title="Cancel"
             disabled={deleting}
             onPress={() => setConfirmingDelete(false)}
@@ -195,11 +195,10 @@ export default function UserSettingsScreen({
             </View>
         ) : (
             <View style={styles.deleteButton}>
-            <Button
+            <Button color={dungeon.red}
                 title="Delete account"
             disabled={saving || deleting}
             onPress={() => setConfirmingDelete(true)}
-            color="#b3261e"
                 />
                 </View>
         )}
@@ -210,7 +209,7 @@ export default function UserSettingsScreen({
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
             {!loading && error && (
-            <Button title="Retry" onPress={() => void loadProfile()} />
+            <Button color={dungeon.red} title="Retry" onPress={() => void loadProfile()} />
         )}
             </ScrollView>
         );
@@ -222,7 +221,7 @@ export default function UserSettingsScreen({
                 flexGrow: 1,
                 padding: 24,
                 gap: 16,
-                backgroundColor: '#f4f1eb',
+                backgroundColor: dungeon.floor,
             },
             header: {
                 flexDirection: 'row',
@@ -232,7 +231,7 @@ export default function UserSettingsScreen({
             title: {
                 fontSize: 26,
                 fontWeight: '800',
-                color: '#263a35',
+                color: dungeon.text,
             },
             content: {
                 gap: 12,
@@ -240,20 +239,20 @@ export default function UserSettingsScreen({
                 width: '100%',
             },
             label: {
-                color: '#52615a',
+                color: dungeon.muted,
                 fontWeight: '700',
             },
             value: {
-                color: '#263a35',
+                color: dungeon.text,
             },
             input: {
                 minHeight: 48,
                 borderWidth: 1,
-                borderColor: '#bac5bc',
+                borderColor: dungeon.outline,
                 borderRadius: 8,
-                backgroundColor: '#ffffff',
+                backgroundColor: dungeon.stone,
                 paddingHorizontal: 12,
-                color: '#263a35',
+                color: dungeon.text,
             },
             deleteButton: {
                 marginTop: 24,
@@ -262,17 +261,17 @@ export default function UserSettingsScreen({
                 gap: 8,
                 marginTop: 16,
                 padding: 16,
-                backgroundColor: '#ffffff',
+                backgroundColor: dungeon.stone,
                 borderRadius: 8,
             },
             deleteWarning: {
-                color: '#7d1a14',
+                color: dungeon.error,
                 lineHeight: 22,
             },
             error: {
-                color: '#b3261e',
+                color: dungeon.error,
             },
             notice: {
-                color: '#276749',
+                color: dungeon.success,
             },
         });

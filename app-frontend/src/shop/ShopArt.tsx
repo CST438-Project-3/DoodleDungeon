@@ -1,10 +1,20 @@
 import { useState } from 'react';
+import { dungeon } from '../dungeonTheme';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { ClassSymbol } from '../guardians/classInfo';
 import { GUARDIAN_CLASSES } from '../guardians/guardian';
 import { equippedItem } from './cosmetics';
 import type { ShopState } from './shopApi';
+
+export function backdropInk(color: string) {
+  const channels = [1, 3, 5].map(index => {
+    const channel = Number.parseInt(color.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  return luminance > 0.179 ? '#000000' : '#ffffff';
+}
 
 const marks: Record<string, string> = {
   ghost: '<path d="M7 26V16a10 10 0 0 1 20 0v10l-5-3-5 3-5-3z"/><path d="M27 23h5v8h-5m2-9q-3-3 1-7 4 4 1 7"/><circle cx="14" cy="15" r="1"/><circle cx="21" cy="15" r="1"/>',
@@ -32,7 +42,7 @@ export function PlayerAvatar({ name, uri, shop, size, label }:
   return (
     <View accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}
       style={[styles.avatar, { width: size, height: size, borderRadius: size / 2,
-        backgroundColor: avatar?.frameColor ?? '#315d4e' },
+        backgroundColor: avatar?.frameColor ?? dungeon.red },
         border && { borderWidth: 3, borderColor: border.frameColor }]}>
       {avatar ? <CosmeticMark mark={avatar.mark} size={size * 0.69} />
         : picture ? <Image source={{ uri: picture }} onError={() => setFailed(picture)} style={styles.fill} />
