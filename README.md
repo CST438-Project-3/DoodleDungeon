@@ -166,7 +166,7 @@ The client exchanges the authorization code with the backend and displays the
 signed-in user. The backend must expose the endpoints in `docs/openapi.yaml`.
 
 The Android callback is `doodledungeon://login`. Web development uses
-`http://localhost:8081`. Register a separate GitHub OAuth App for each callback.
+`http://localhost:8081`. Add the Android callback to your GitHub OAuth app or register an Android-specific app.
 Client IDs are configured through the environment variables below.
 
 To configure the API and public client IDs, copy `app-frontend/.env.example` to
@@ -178,10 +178,9 @@ To configure the API and public client IDs, copy `app-frontend/.env.example` to
 - `EXPO_PUBLIC_GITHUB_ANDROID_CLIENT_ID`
 - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`
 - `EXPO_PUBLIC_GOOGLE_WEB_REDIRECT_URI`
-- `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
 
 Google client IDs are intentionally not bundled as defaults. Configure the
-appropriate web and Android client IDs in `.env`; do not commit credentials.
+appropriate client IDs in `.env`; do not commit credentials.
 
 Use matching web client IDs in the frontend and backend. Register
 `http://localhost:8081` as the web callback for GitHub and Google. Google testing
@@ -200,6 +199,14 @@ a device with USB debugging enabled. From `app-frontend/`:
 ```powershell
 npm.cmd run android
 ```
+
+For the live API, set `EXPO_PUBLIC_API_BASE_URL=https://doodledungeon.onrender.com/api`
+and `EXPO_PUBLIC_GITHUB_ANDROID_CLIENT_ID` in `app-frontend/.env`. Add
+`doodledungeon://login` to the Render backend's comma-separated
+`OAUTH_ALLOWED_REDIRECT_URIS` alongside your web callback. If you registered
+a separate Android GitHub OAuth app, set `GITHUB_ANDROID_CLIENT_ID` and
+`GITHUB_ANDROID_CLIENT_SECRET` on the backend as well. Keep the existing web
+OAuth credentials in place. Android currently signs in with GitHub.
 
 This creates and installs a development build. Use `npm.cmd start` for subsequent
 sessions. Rebuild after changing native dependencies, plugins, or the URL scheme.
