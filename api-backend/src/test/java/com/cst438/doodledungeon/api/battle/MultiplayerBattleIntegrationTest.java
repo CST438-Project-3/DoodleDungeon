@@ -196,6 +196,32 @@ class MultiplayerBattleIntegrationTest {
                 .andExpect(jsonPath("$.leaders[1].rank").value(2));
     }
 
+    @Test
+    void leaderboardCountsEveryRandomWinAlongsideCappedRaidWins() throws Exception {
+        result("attackers");
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, "0042").andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+
+        result("defenders");
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+        result("draw");
+        play(UUID.randomUUID(), attackRoster, null).andExpect(status().isOk());
+
+        mvc.perform(get("/api/battles/leaderboard")
+                        .header("Authorization", "Bearer " + sessions.issue(attacker.toString())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.standing.rank").value(1))
+                .andExpect(jsonPath("$.standing.wins").value(3))
+                .andExpect(jsonPath("$.standing.raidWins").value(1))
+                .andExpect(jsonPath("$.standing.randomWins").value(2))
+                .andExpect(jsonPath("$.leaders[1].wins").value(2))
+                .andExpect(jsonPath("$.leaders[1].raidWins").value(0))
+                .andExpect(jsonPath("$.leaders[1].randomWins").value(2));
+    }
+
     private ResultActions defenseSummary(UUID user) throws Exception {
         return mvc.perform(get("/api/battles/defense")
                 .header("Authorization", "Bearer " + sessions.issue(user.toString())))

@@ -549,7 +549,9 @@ paths:
     get:
       operationId: getRaidLeaderboard
       summary: List the ten leading players and the current user's rank
-      description: A raid or defense win counts once per opponent per UTC day. Players with equal win counts share a rank.
+      description: >-
+        Every random battle win counts. Raid wins count once per opponent per UTC day.
+        Both categories include wins on attack and defense. Players with equal combined totals share a rank.
       security:
         - bearerAuth: []
       responses:
@@ -1284,7 +1286,7 @@ components:
 
     RaidLeaderboardEntry:
       type: object
-      required: [rank, displayName, wins, you]
+      required: [rank, displayName, wins, raidWins, randomWins, you]
       properties:
         rank:
           type: integer
@@ -1296,6 +1298,15 @@ components:
           type: integer
           format: int64
           minimum: 1
+          description: Combined total of raid and random wins.
+        raidWins:
+          type: integer
+          format: int64
+          minimum: 0
+        randomWins:
+          type: integer
+          format: int64
+          minimum: 0
         you:
           type: boolean
 

@@ -11,7 +11,7 @@ public class LeaderboardService {
     private static final int LIMIT = 10;
     private final JdbcTemplate jdbc;
 
-    public record Entry(long rank, String displayName, long wins, boolean you) {}
+    public record Entry(long rank, String displayName, long wins, long raidWins, long randomWins, boolean you) {}
     public record Leaderboard(List<Entry> leaders, Entry standing) {}
 
     public LeaderboardService(JdbcTemplate jdbc) {
@@ -21,21 +21,28 @@ public class LeaderboardService {
     public Leaderboard get(UUID viewer) {
         return jdbc.query("""
                 WITH wins AS (
-                    SELECT attacker_id AS winner, defender_id AS opponent, reward_day
+                    SELECT attacker_id AS winner, defender_id AS opponent, reward_day, is_raid
                     FROM multiplayer_battles
                     WHERE replay #>> '{replay,winner}' = 'attackers'
-                    UNION
-                    SELECT defender_id, attacker_id, reward_day
+                    UNION ALL
+                    SELECT defender_id, attacker_id, reward_day, is_raid
                     FROM multiplayer_battles
                     WHERE replay #>> '{replay,winner}' = 'defenders'
+                ), counts AS (
+                    SELECT winner,
+                           COUNT(DISTINCT (opponent, reward_day)) FILTER (WHERE is_raid) AS raid_wins,
+                           COUNT(*) FILTER (WHERE NOT is_raid) AS random_wins
+                    FROM wins GROUP BY winner
                 ), totals AS (
-                    SELECT winner, COUNT(*) AS win_count FROM wins GROUP BY winner
+                    SELECT winner, raid_wins, random_wins, raid_wins + random_wins AS win_count
+                    FROM counts
                 ), ranked AS (
-                    SELECT winner, win_count, RANK() OVER (ORDER BY win_count DESC) AS place,
+                    SELECT winner, raid_wins, random_wins, win_count,
+                           RANK() OVER (ORDER BY win_count DESC) AS place,
                            ROW_NUMBER() OVER (ORDER BY win_count DESC, winner) AS list_position
                     FROM totals
                 )
-                SELECT r.winner, r.win_count, r.place, r.list_position, u.display_name
+                SELECT r.winner, r.win_count, r.raid_wins, r.random_wins, r.place, r.list_position, u.display_name
                 FROM ranked r JOIN app_users u ON u.id = r.winner
                 WHERE r.list_position <= ? OR r.winner = ?
                 ORDER BY r.list_position
@@ -46,7 +53,8 @@ public class LeaderboardService {
                 boolean you = viewer.equals(rs.getObject("winner", UUID.class));
                 String name = rs.getString("display_name");
                 if (name == null || name.isBlank() || name.contains("@")) name = "Dungeon player";
-                Entry entry = new Entry(rs.getLong("place"), name.trim(), rs.getLong("win_count"), you);
+                Entry entry = new Entry(rs.getLong("place"), name.trim(), rs.getLong("win_count"),
+                        rs.getLong("raid_wins"), rs.getLong("random_wins"), you);
                 if (rs.getLong("list_position") <= LIMIT) leaders.add(entry);
                 if (you) standing = entry;
             }
