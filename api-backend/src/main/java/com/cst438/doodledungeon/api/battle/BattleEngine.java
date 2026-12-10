@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 import org.springframework.stereotype.Component;
 
@@ -55,7 +56,7 @@ public class BattleEngine {
                           List<UUID> targets, List<Hit> hits, String intent, String text) {}
 
     public Replay simulate(List<RosterMember> attackers, List<RosterMember> defenders) {
-        return simulate(attackers, defenders, RandomGenerator.getDefault());
+        return simulate(attackers, defenders, ThreadLocalRandom.current());
     }
 
     Replay simulate(List<RosterMember> attackers, List<RosterMember> defenders, RandomGenerator random) {
