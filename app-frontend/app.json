@@ -16,7 +16,8 @@
     },
     "plugins": [
       "expo-dev-client",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store"
     ]
   }
 }
