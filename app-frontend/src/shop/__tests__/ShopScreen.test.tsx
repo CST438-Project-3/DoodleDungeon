@@ -7,6 +7,7 @@ jest.mock('../shopApi', () => ({
   equipShopItem: jest.fn(),
   getShopState: jest.fn(),
   purchaseShopItem: jest.fn(),
+  unequipShopItem: jest.fn(),
 }));
 
 const initialState: ShopState = {
@@ -71,7 +72,7 @@ describe('ShopScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Equip' }));
 
-    expect(await screen.findByRole('button', { name: 'Equipped' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeOnTheScreen();
     expect(equipShopItem).toHaveBeenCalledWith('signed-in', 'moss-frame');
   });
 });
