@@ -75,6 +75,11 @@ curl.exe http://localhost:8080/actuator/health
 A healthy response contains `"status":"UP"`. Use `docker compose logs -f api`
 to view the API logs and `docker compose down` to stop the local services.
 
+Swagger UI is available at [localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+after the API starts. It shows the routes currently exposed by Spring; the
+hand-maintained API contract is in `docs/openapi.yaml`. Use Swagger's
+**Authorize** button with an app JWT to try protected routes.
+
 For a host-run API using the local database, start PostgreSQL from the repository
 root first:
 
