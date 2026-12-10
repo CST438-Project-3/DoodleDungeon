@@ -50,6 +50,7 @@ test('opens the profile screen from the signed-in home screen', async () => {
     );
 
     expect(await screen.findByText('Friend code #0042')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Dungeon Player account menu' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Profile' }));
 
     expect(await screen.findByText('Your profile')).toBeOnTheScreen();

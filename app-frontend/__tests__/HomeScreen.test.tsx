@@ -25,7 +25,7 @@ describe('HomeScreen roster navigation', () => {
     await render(<HomeScreen token="session-token" displayName="Roster Tester"
       onLogout={jest.fn()} onSessionExpired={jest.fn()} />);
 
-    await screen.findByText('Your dungeon starts here');
+    await screen.findByText('Welcome, Roster Tester!');
     await fireEvent.press(screen.getByRole('tab', { name: 'Rosters' }));
 
     expect(await screen.findByRole('header', { name: 'My rosters' })).toBeOnTheScreen();
@@ -38,7 +38,7 @@ describe('HomeScreen roster navigation', () => {
       }),
     );
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Guardians' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'DoodleDungeon home' }));
     expect(screen.getByText('Welcome, Roster Tester!')).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: 'Rosters' })).toBeEnabled();
   });

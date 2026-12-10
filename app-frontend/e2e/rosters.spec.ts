@@ -65,6 +65,7 @@ test.describe('roster navigation', () => {
 
   test('removes authenticated navigation after logout', async ({ page }) => {
     await openAsSignedInUser(page);
+    await page.getByRole('button', { name: 'Roster Tester account menu' }).hover();
     await page.getByRole('button', { name: 'Log out' }).click();
 
     await expect(page.getByRole('button', { name: 'Login with GitHub' })).toBeVisible();

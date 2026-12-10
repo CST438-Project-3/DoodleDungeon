@@ -189,6 +189,7 @@ export default function App() {
 
   if (session) return <HomeScreen token={session.token}
     displayName={session.user.display_name || session.user.email || 'player'}
+    avatarUrl={session.user.avatar_url}
     onLogout={() => void logout()} onSessionExpired={sessionExpired} />;
 
   return (
