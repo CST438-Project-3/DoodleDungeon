@@ -200,20 +200,6 @@ a device with USB debugging enabled. From `app-frontend/`:
 npm.cmd run android
 ```
 
-For the live API, set `EXPO_PUBLIC_API_BASE_URL=https://doodledungeon.onrender.com/api`
-and `EXPO_PUBLIC_GITHUB_ANDROID_CLIENT_ID` in `app-frontend/.env`. Add
-`doodledungeon://login` to the Render backend's comma-separated
-`OAUTH_ALLOWED_REDIRECT_URIS` alongside your web callback. If you registered
-a separate Android GitHub OAuth app, set `GITHUB_ANDROID_CLIENT_ID` and
-`GITHUB_ANDROID_CLIENT_SECRET` on the backend as well. Keep the existing web
-OAuth credentials in place. Android currently signs in with GitHub.
-
-This creates and installs a development build. Use `npm.cmd start` for subsequent
-sessions. Rebuild after changing native dependencies, plugins, or the URL scheme.
-OAuth requires a development build rather than Expo Go.
-
-See [Expo's Android setup guide](https://docs.expo.dev/get-started/set-up-your-environment/?buildEnv=local&device=simulated&mode=development-build&platform=android).
-
 ## Build checks
 
 From `app-frontend/`:
