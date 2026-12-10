@@ -104,6 +104,39 @@ paths:
         '404':
           description: Guardian not found.
 
+    patch:
+      operationId: updateGuardian
+      summary: Update the name, class, or artwork of a guardian you own
+      tags: [Guardians]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGuardian'
+      responses:
+        '200':
+          description: The updated guardian, with its original ID and creation date.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guardian'
+        '400':
+          description: The guardian fields or ID are invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No guardian with that ID belongs to the signed-in user.
+
   /auth/github:
     post:
       operationId: authenticateWithGitHub
@@ -510,6 +543,23 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /battles/leaderboard:
+    get:
+      operationId: getRaidLeaderboard
+      summary: List the ten leading players and the current user's rank
+      description: A raid or defense win counts once per opponent per UTC day. Players with equal win counts share a rank.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ranked players and the signed-in user's standing, if ranked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RaidLeaderboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /shop:
     get:
       operationId: getShop
@@ -849,6 +899,18 @@ components:
           description: At most 20,000 points across all strokes.
           items:
             $ref: '#/components/schemas/DrawingStroke'
+
+    UpdateGuardian:
+      type: object
+      required: [name, guardianClass]
+      description: Omit strokes to keep the existing artwork.
+      properties:
+        name:
+          $ref: '#/components/schemas/CreateGuardian/properties/name'
+        guardianClass:
+          $ref: '#/components/schemas/CreateGuardian/properties/guardianClass'
+        strokes:
+          $ref: '#/components/schemas/CreateGuardian/properties/strokes'
 
     Guardian:
       type: object
@@ -1201,6 +1263,38 @@ components:
           type: string
         teams:
           $ref: '#/components/schemas/BattleTeams'
+
+    RaidLeaderboard:
+      type: object
+      required: [leaders, standing]
+      properties:
+        leaders:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/RaidLeaderboardEntry'
+        standing:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/RaidLeaderboardEntry'
+
+    RaidLeaderboardEntry:
+      type: object
+      required: [rank, displayName, wins, you]
+      properties:
+        rank:
+          type: integer
+          format: int64
+          minimum: 1
+        displayName:
+          type: string
+        wins:
+          type: integer
+          format: int64
+          minimum: 1
+        you:
+          type: boolean
 
     DefenseSummary:
       type: object
