@@ -127,6 +127,35 @@ class GuardianIntegrationTest {
     }
 
     @Test
+    void onlyTheOwnerCanEditAndOmittedStrokesKeepTheirArtwork() throws Exception {
+        String token = newUserToken();
+        JsonNode saved = json.readTree(mvc.perform(post("/api/guardians").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(DRAWING))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String path = "/api/guardians/" + saved.path("id").asText();
+        String changes = """
+                {"name":"Stone Knight","guardianClass":"Warrior"}
+                """;
+
+        mvc.perform(patch(path).header("Authorization", "Bearer " + newUserToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(changes))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch(path).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(changes))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saved.path("id").asText()))
+                .andExpect(jsonPath("$.createdAt").value(saved.path("createdAt").asText()))
+                .andExpect(jsonPath("$.name").value("Stone Knight"))
+                .andExpect(jsonPath("$.guardianClass").value("Warrior"))
+                .andExpect(jsonPath("$.artUrl").value(saved.path("artUrl").asText()));
+
+        mvc.perform(patch(path).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(DRAWING.replace("#1976d2", "#ff0000")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.strokes[0].color").value("#ff0000"));
+    }
+
+    @Test
     void healthEndpointIsPublicAndDoesNotExposeComponentDetails() throws Exception {
         mvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
